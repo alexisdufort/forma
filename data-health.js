@@ -49,18 +49,20 @@ const BLOOD = [
   {g:'Hormones and other', id:'crp', n:'hs-CRP', pl:'CRP wysokiej czułości', u:'mg/L', hi:3, d:'Inflammation. Do not test it when you are ill.'},
   {g:'Hormones and other', id:'ttg', n:'Coeliac screen', pl:'tTG-IgA i IgA całkowite', u:'U/mL', hi:10, once:1, d:'Only reliable while you eat gluten. Cut-offs differ by lab.'}
 ];
-const BLOOD_PREP = ['Go before 10:00, after 10 to 12 hours without food. Water is fine.','No hard training for at least 3 days, and ideally a week. That is why each test follows a light week.','No alcohol for 3 days.','Stop any product with biotin 3 days before.','If you are ill, move the test by 2 weeks.'];
-const bloodDays = S => [
-  {d:addDays(S.start,7), n:'Baseline', s:'After your reset week. Take the full list.'},
-  {d:addDays(S.start,88), n:'End of fat loss', s:'Lipids, blood count, ferritin, testosterone, TSH, vitamin D.'},
-  {d:addDays(S.start,175), n:'Final check', s:'Anything that was off before, plus lipids and liver.'}
+const BLOOD_PREP = ['Go before 10:00, after 10 to 12 hours without food. Water is fine.','No hard training for at least 3 days, and ideally a week. That is why the first test comes before your first workout, and the others in or right after light weeks.','No alcohol for 3 days.','Stop any product with biotin 3 days before.','If you are ill, move the test by 2 weeks.'];
+/* late: the first test was missed, so it moves to the Friday of the first light week */
+const inWeek = (S,id,n) => addDays(S.start,(roadmap(S.route).find(x=>x.id===id).from-1)*7+n);
+const bloodDays = (S,late) => [
+  {d:late?inWeek(S,'light1',4):S.start, n:'Baseline', s:late?'Your first light week, so the results are clean. Take the full list.':'In the morning, before your first workout. Take the full list. If you miss it, the app moves it to your first light week.'},
+  {d:inWeek(S,'light2',4), n:'End of fat loss', s:'Lipids, blood count, ferritin, testosterone, TSH, vitamin D.'},
+  {d:inWeek(S,'light4',7), n:'Final check', s:'Anything that was off before, plus lipids and liver.'}
 ];
 
 const CHECKS = [
   {id:'moje', n:'Moje Zdrowie health check', when:'Now, free', ic:'steth', d:'A free NFZ check, once every 5 years from age 20 to 49. Open mojeIKP, go to "Profilaktyka" and fill in the questionnaire. You need NFZ insurance and a registered clinic (POZ), which should send the referral within 30 days. Ask for lipoprotein(a) and liver tests: they are in the extended package.'},
   {id:'fam', n:'Ask your parents', when:'This week', ic:'home', d:'Any heart attack or stroke before 55 in men or 65 in women? High cholesterol, diabetes or bowel cancer? This changes your risk more than any supplement. Tell your doctor.'},
   {id:'bp7', n:'Blood pressure week', when:'Week 1', ic:'pulse', d:'Heavy lifters often run high without feeling it. Take 2 readings in the morning and 2 in the evening for 7 days, seated, after 5 minutes of rest. Ignore day one. Use an upper-arm monitor.'},
-  {id:'dxa', n:'DXA scan', when:'Week 1 and 13, optional', ic:'ruler', d:'The most practical way to check your body fat guess. One scan can still be a few points off, so compare two: same clinic, same time of day, fasted.'},
+  {id:'dxa', n:'DXA scan', when:'Week 1 and 12, optional', ic:'ruler', d:'The most practical way to check your body fat guess. One scan can still be a few points off, so compare two: same clinic, same time of day, fasted.'},
   {id:'tes', n:'Testicle self-check', when:'Every month', ic:'cal', rep:30, d:'After a warm shower. See a doctor within days if you find a lump, swelling or heaviness. This cancer mostly affects men between 20 and 40 and is very curable when found early.'},
   {id:'dent', n:'Dentist', when:'Every 6 to 12 months', ic:'tooth', rep:300, d:'Check-up and cleaning.'},
   {id:'vac', n:'Vaccines', when:'Check your card', ic:'tube', d:'Tetanus, diphtheria and whooping cough booster every 10 years. Flu every autumn. Tick-borne encephalitis (KZM) if you walk in forests, which your step goal makes more likely.'},

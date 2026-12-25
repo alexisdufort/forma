@@ -27,10 +27,11 @@ function phaseOf(S,date){
   p={...p,w};
   if(p.k==='cut' && S.cutStop && date>=S.cutStop) p={...p,k:'hold',n:'Hold',d:'You stopped the cut. Food is at maintenance.'};
   if(p.k!=='hold' && S.breakFrom && date>=S.breakFrom && date<S.breakTo) p={...p,k:'hold',pause:1,n:'Recovery week',d:'Seven days at maintenance, then you carry on.'};
-  // week inside the five-week training block, 1 to 5
-  p.bw = p.light?0 : p.from>=26?1 : ((w-2)%6)+1;
+  // week inside the training block: the count starts again after each light week
+  p.bw = p.light?0 : p.from>=26?1 : w-Math.max(0,...map.filter(x=>x.light&&x.to<w).map(x=>x.to));
   return p;
 }
+const cutEnd = S => addDays(S.start,roadmap(S.route).find(x=>x.id==='cut2').to*7); // the day after the two fat-loss blocks
 const effortOf = (p,isoLift) => p.light||p.before ? 4 : EFFORT[Math.min(p.bw,5)-1][isoLift?1:0];
 
 // ---------- calories
@@ -190,8 +191,8 @@ function decide(a){
   const k=a.phase.k;
   if(k==='cut'&&(a.bad>=2||a.lifts>=3)) return R('warn','Take a recovery week',
     a.lifts>=3?'Three or more lifts dropped by over 5%. Eat at maintenance for 7 days, then carry on.':'Your body is asking for a break. Eat at maintenance for 7 days, then carry on.',0,{brk:1});
+  if(a.firstWeek) return R('info','Too early to judge','Early changes on the scale are mostly water. Change nothing.');
   if(a.rate==null) return R('info','Not enough weigh-ins yet','I need at least 3 weigh-ins in each of the last two weeks. Change nothing.');
-  if(a.firstWeek) return R('info','Too early to judge','The first week of a new phase is mostly water. Change nothing.');
   const r=a.rate, r2=a.rate2==null?r:a.rate2;
   if(k==='cut'){
     if(r<=-.95) return R('warn','Too fast: eat 100 kcal more','You lost '+Math.abs(r).toFixed(1)+'% this week. Above 0.7% you start to pay with muscle.',100);

@@ -142,17 +142,19 @@ function weekStrip(){
 const mealsOily = f => f.slots.some(s=>MEALS[f.menu[s]].oily);
 const PREP = S => [
   ['moje','Fill in the free NFZ health check','In the mojeIKP app, under Profilaktyka. The referral can take 30 days, so start now.','sheet|check|moje'],
-  ['book','Book a blood test for '+dfmt(bloodDays(S)[0].d,{weekday:'long',day:'numeric',month:'long'}),'Before 10:00, fasting. The list is under Health.','goblood'],
+  ['blood1','Blood test on '+dfmt(S.start,{weekday:'long',day:'numeric',month:'long'}),'Before 10:00, fasting, after 3 days without hard training. Not possible? The app moves it to '+dfmt(bloodDays(S,1)[0].d,{day:'numeric',month:'long'})+'.','goblood'],
   ['kit','Buy the kit','Kitchen scale, 8 glass boxes, tape measure, upper-arm blood pressure monitor.',''],
   ['photo','Take day-one photos','Front, side and back. Morning, same light, same spot. Keep them in your private album.',''],
   ['times','Check your times','Gym, bedtime and wake time set your whole day.','sheet|settings'],
   ['label','Read your supplement labels','Add up vitamin B6 across all of them. Stay under 12 mg a day.','gosupp']
 ];
+/* The first blood test is on day one. Not ticked and no results? Then it moves to the first light week. */
+const tests = () => { const next=bloodDays(S,1)[0].d; return bloodDays(S,today()>S.start&&!(day(S.start).tk||{}).blood&&!Object.keys(DB).some(k=>k.startsWith('labs-')&&k.slice(5)<next)); };
 function timeline(d){
   const x=day(d), c=clock(S,d), f=dayFood(S,d,x), i=dow(d), tk=x.tk||{}, out=[], w=weekOf(S,d), sid=sessionOf(d,x);
   const add=(t,o,after=0)=>out.push({t,o:t+after,...o}), tick=k=>({done:!!tk[k],chk:'tick|'+k});
   add(c.wake,{ic:'scale',c:'body',n:'Weigh in',s:x.w?trim(x.w)+' kg':'Before you eat or drink',done:!!x.w,open:'sheet|num|w',chk:'sheet|num|w'});
-  const blood=bloodDays(S).find(b=>b.d===d);
+  const blood=(d===S.start?bloodDays(S):tests()).find(b=>b.d===d);
   if(blood) add(c.wake+10,{ic:'tube',c:'train',n:'Blood test: '+blood.n.toLowerCase(),s:'Fasting, before 10:00',open:'goblood',...tick('blood')});
   if(w===1||i===6) add(c.wake+5,{ic:'pulse',c:'train',n:'Blood pressure',s:x.bp?x.bp[0]+'/'+x.bp[1]:'After 5 minutes sitting',done:!!x.bp,open:'sheet|bp',chk:'sheet|bp'});
   if(i===6&&w%2) add(c.wake+15,{ic:'cam',c:'grey',n:'Progress photos',s:'Front, side, back. Same light and spot',open:'',...tick('photo')});
@@ -173,21 +175,22 @@ function timeline(d){
 }
 const jobsOn = d => { const out=[]; for(let j=-1;j<8;j++){ const k=addDays(d,j); if(!COOKS[dow(k)]||k<addDays(S.start,-1)) continue; const shop=shopDay(S,k)===d, cook=cookDate(S,k)===d; if(shop||cook) out.push({k,shop,cook}); } return out; }; // shopping and cooking on a day
 const mark = (bl,i,j) => (i+1)+(bl.length>1?'ab'[j]:''); // 1, 2, 3a, 3b
-const cardioOf = d => phaseOf(S,d).light||weekOf(S,d)%2?'easy':'intervals';
+const cardioOf = d => { const p=phaseOf(S,d); return p.light||(p.from>1&&p.from<26?p.bw+1:p.w)%2?'easy':'intervals'; }; // start easy, then alternate. After a light week, start hard
 function notes(d){
   const out=[], p=phaseOf(S,d), N=(ic,c,t,s,a='')=>out.push(`<${a?'button':'div'} class="note t-${c}" ${a?`data-a="${a}"`:''}>${tile(ic,c)}<span><b>${t}</b><small>${s}</small></span></${a?'button':'div'}>`);
   if(d===S.start&&shopDay(S,addDays(d,-1))===d) N('cart','food','Shops reopen today','They have been closed since Christmas Eve. Have what is at home for breakfast, buy lunch out, then shop and cook after work.');
   if(p.id==='after') N('plan','move','Your plan is complete','Tap to send your backup to Claude, your coach. Your next six months start from your real results.','export');
-  else if(d>S.start&&phaseOf(S,addDays(d,-1)).id!==p.id) N('plan',kindC(p),p.n+' starts today',p.d);
-  const t=bloodDays(S).find(b=>b.d===addDays(d,1)); if(t) N('tube','train','Blood test tomorrow morning','Finish dinner by 22:00, then only water.','goblood');
-  if(HOLIDAYS[d]) N('cal','supp',HOLIDAYS[d]+' in Poland','Large shops are closed today.');
+  else if(d===S.start||d>S.start&&phaseOf(S,addDays(d,-1)).id!==p.id) N('plan',kindC(p),p.n+' starts today',p.d);
+  const t=tests().find(b=>b.d===addDays(d,1)); if(t) N('tube','train','Blood test tomorrow morning','Finish dinner by 22:00, then only water.','goblood');
+  if(HOLIDAYS[d]) N('cal','supp',HOLIDAYS[d]+' in Poland','Large shops are closed today. Check your gym\'s hours too.');
+  if(d.endsWith('-12-31')) N('cal','supp','New Year\'s Eve','Gyms and shops often close early. Train in the daytime.');
   const x=day(d); if(x.mode==='busy') N('bolt','supp','Busy day','25-minute session, shop-bought lunch and a 15-minute dinner.');
   if(x.mode==='travel') N('plane','move','Travel day','Hotel gym session and restaurant meals. Aim for protein at every meal and the rest falls into place.','eat|out');
   return out.join('');
 }
 /* steps: a number for any day, or one weekly average on Sunday */
 const stepAvg = () => { const v=[...Array(7)].map((_,i)=>day(addDays(today(),-i)).st).filter(Boolean); return v.length?v.reduce((t,x)=>t+x,0)/v.length:null; };
-const stepWeeks = () => { const s=weekOf(S,today())>13?13:0; return [...Array(13)].map((_,i)=>{ const f=addDays(S.start,(s+i)*7), v=[...Array(7)].map((_,j)=>day(addDays(f,j)).st).filter(Boolean); return {n:s+i+1,f,goal:goalSteps(f),v:v.length?v.reduce((t,x)=>t+x,0)/v.length:null}; }); };
+const stepWeeks = () => { const e=roadmap(S.route).find(x=>x.id==='light2').to, s=weekOf(S,today())>e?e:0; return [...Array(s?26-e:e)].map((_,i)=>{ const f=addDays(S.start,(s+i)*7), v=[...Array(7)].map((_,j)=>day(addDays(f,j)).st).filter(Boolean); return {n:s+i+1,f,goal:goalSteps(f),v:v.length?v.reduce((t,x)=>t+x,0)/v.length:null}; }); };
 const stepCard = d => { if(d>today()) return ''; const v=day(d).st, g=goalSteps(d); return `<button class="card walked" data-a="sheet|num|st"><span class="row-b"><span class="h">${ico('walk')}Steps</span><b class="${v==null?'empty':''}">${v==null?'Add':fmt(v)} <small>${v==null?'goal':'of'} ${fmt(g)}</small></b></span><span class="plus">${ico('plus')}</span><span class="track"><i style="width:${Math.min(1,(v||0)/g)*100}%"></i></span></button>`; };
 const stepHealth = () => { const v=stepAvg(), g=goalSteps(today()), full=stepWeeks().slice(-3).some(w=>w.v); // no room for the goal in the chart: say it above
   return `<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"><div><small>${v?'Steps, 7-day average'+(full?' · goal '+fmt(g):''):'Steps, your goal'}</small><div class="big">${fmt(v||g)} <small>a day</small></div></div><button class="link" data-a="sheet|num|st" style="padding:8px 0;white-space:nowrap">Add steps</button></div><div class="chart" data-chart="st" style="height:142px"></div></section>`; };
@@ -197,7 +200,7 @@ const VIEWS = {
     if(d<S.start){
       const n=diffDays(d,S.start), done=S.prep||{};
       return head(title,longDate(d),['train','supp'])+weekStrip()+
-      `<section class="hero rest"><p>Your plan starts</p><h2>${n===1?'Tomorrow':'In '+n+' days'}</h2><ul><li><b>${shortDate(S.start)}</b>first day</li><li><b>26</b>weeks</li><li><b>${trim(planWeight(S,addDays(S.start,91)))} kg</b>target in March</li></ul><button class="btn" data-a="date|${S.start}">Preview day one</button></section>${stepCard(d)}
+      `<section class="hero rest"><p>Your plan starts</p><h2>${n===1?'Tomorrow':'In '+n+' days'}</h2><ul><li><b>${shortDate(S.start)}</b>first day</li><li><b>26</b>weeks</li><li><b>${trim(planWeight(S,cutEnd(S)))} kg</b>target in ${dfmt(addDays(cutEnd(S),-1),{month:'long'})}</li></ul><button class="btn" data-a="date|${S.start}">Preview day one</button></section>${d===addDays(S.start,-1)?notes(d):''}${stepCard(d)}
       <h2>Get ready</h2><section class="card flush">${PREP(S).map(([k,a,b,o])=>`<div class="tl-i"><button class="tl-m" ${o?`data-a="${o}"`:`data-a="prep|${k}"`}><span class="row-b"><b>${a}</b><small>${b}</small></span></button>${check(done[k],'prep|'+k,a)}</div>`).join('')}</section>${shopDay(S,addDays(S.start,-1))===S.start?`<p class="foot">Large shops are closed until ${longDate(S.start)}, so your first shop and cook happen on day one.</p>`:''}`;
     }
     const p=progress(d), tl=timeline(d), now=new Date(), mins=now.getHours()*60+now.getMinutes();
@@ -259,12 +262,12 @@ const VIEWS = {
 
   plan(){
     const d=today(), p=phaseOf(S,d), map=roadmap(S.route), last=Object.keys(DB).filter(k=>k.startsWith('c-')).sort().pop();
-    const sun=addDays(d,6-dow(d)), c=last&&DB[last], endW=planWeight(S,addDays(S.start,91)), over=p.id==='after', next=afterPlan();
+    const sun=addDays(d,6-dow(d)), c=last&&DB[last], endW=planWeight(S,cutEnd(S)), over=p.id==='after', next=afterPlan();
     return head('Plan','26 weeks, from '+shortDate(S.start),['move','rest'])+
-    `<section class="card"><h3>${trim(S.weight)} to about ${trim(Math.round(endW*2)/2)} kg by ${dfmt(addDays(S.start,83),{day:'numeric',month:'long'})}</h3><p style="color:var(--ink2);font-size:15px;margin-top:2px">${S.route==='cut'?'Then one more block, a hold and a short build.':'Then hold for three weeks and build slowly.'}</p><div class="chart" data-chart="road" style="height:186px"></div></section>
+    `<section class="card"><h3>${trim(S.weight)} to about ${trim(Math.round(endW*2)/2)} kg by ${dfmt(addDays(cutEnd(S),-1),{day:'numeric',month:'long'})}</h3><p style="color:var(--ink2);font-size:15px;margin-top:2px">${S.route==='cut'?'Then one more block, a hold and a short build.':'Then hold for three weeks and build slowly.'}</p><div class="chart" data-chart="road" style="height:186px"></div></section>
     <section class="card flush">${row({ic:'chart',c:'rest',t:'Weekly check-in',s:c?esc(c.t)+', '+shortDate(last.slice(2)):d<S.start?'First one on '+shortDate(addDays(S.start,6)):'Every Sunday. Next: '+(sun===d?'today':shortDate(sun)),a:'sheet|checkin'})}</section>
     ${over?next:''}<h2>Roadmap</h2><section class="card" style="padding:20px 18px 2px"><ol class="road">${map.map(x=>{const a=addDays(S.start,(x.from-1)*7),b=addDays(S.start,x.to*7-1),now=p.w>=x.from&&p.w<=x.to&&!p.before;return `<li class="${b<d?'past':''}" style="--c:var(--${kindC(x)})"><em>${shortDate(a)} to ${shortDate(b)}</em>${now?'<span class="tag g-info">Now</span>':''}<b>${x.n}</b><small>${x.d}</small></li>`;}).join('')}</ol></section>
-    <section class="card"><h3>After week 13</h3><p style="color:var(--ink2);font-size:15px;margin:4px 0 12px">Build if you are at or under 10% and your waist has stopped shrinking. Continue only if you are above that, sleep well and feel strong.</p>${seg([['build','Lean build'],['cut','5 more weeks']],S.route,'route')}</section>
+    <section class="card"><h3>After week ${map.find(x=>x.id==='light2').to}</h3><p style="color:var(--ink2);font-size:15px;margin:4px 0 12px">Build if you are at or under 10% and your waist has stopped shrinking. Continue only if you are above that, sleep well and feel strong.</p>${seg([['build','Lean build'],['cut','5 more weeks']],S.route,'route')}</section>
     ${p.k==='cut'?`<button class="btn soft" data-a="stopcut" style="margin-bottom:14px">I am lean enough: move to maintenance</button>`:''}${S.cutStop?`<button class="btn soft" data-a="resumecut" style="margin-bottom:14px">Resume fat loss</button>`:''}
     ${over?'':next}
     <h2>What you might have missed</h2>${GAPS.map(g=>`<details><summary>${tile(g.ic,'move')}<span class="row-b"><b>${g.t}</b><small>${g.s}</small></span>${ico('down')}</summary><div>${g.d}</div></details>`).join('')}
@@ -278,7 +281,7 @@ const VIEWS = {
 /* ---------- the two years after the plan */
 function afterPlan(){
   const R=roadAfter(S), [b1,,c1,,b2]=R.legs, t=today(), last=R.legs[R.legs.length-1], y=dfmt(last.to,{year:'numeric'}), kg=v=>v.toFixed(1)+' kg'; // same numbers as the chart
-  const lows=[planWeight(S,addDays(S.start,91)),c1.v1,R.legs[6].v1], up=lows[0]<lows[1]&&lows[1]<lows[2];
+  const lows=[planWeight(S,cutEnd(S)),c1.v1,R.legs[6].v1], up=lows[0]<lows[1]&&lows[1]<lows[2];
   const when=(a,b)=>shortDate(a)+' to '+dfmt(b,{day:'numeric',month:'short',year:'numeric'}), mo=s=>dfmt(s,{month:'long'});
   const step=(a,b,k,n,s,em)=>`<li class="${b<t?'past':''}" style="--c:var(--${kindC({k})})"><em>${em||when(a,b)}</em><b>${n}</b><small>${s}</small></li>`;
   return `<h2>After the plan</h2><section class="card" style="padding-bottom:2px"><h3>${R.goal?`${R.goal[0]} to ${R.goal[1]} kg at about 10% body fat`:'1 to 2 kg more muscle, and leaner every year'}</h3><p style="color:var(--ink2);font-size:15px;margin-top:2px">Your target for summer ${y}${R.goal?`: 1 to 2 kg more muscle${R.fat>0?` and about ${R.fat} kg less fat`:''} than at the start`:''}.</p><div class="chart" data-chart="after" style="height:186px"></div>
@@ -372,7 +375,7 @@ const HEALTH = {
   blood(){
     const labs=Object.keys(DB).filter(k=>k.startsWith('labs-')).sort(), latest={}; for(const k of labs) for(const m in DB[k].v) latest[m]={v:DB[k].v[m],d:k.slice(5)};
     const groups=[...new Set(BLOOD.map(b=>b.g))];
-    return `<section class="card" style="padding:20px 18px 2px"><ol class="road">${bloodDays(S).map(b=>`<li class="${b.d<today()?'past':''}" style="--c:var(--train)"><em>${longDate(b.d)}</em><b>${b.n}</b><small>${b.s}</small></li>`).join('')}</ol></section>
+    return `<section class="card" style="padding:20px 18px 2px"><ol class="road">${tests().map(b=>`<li class="${b.d<today()?'past':''}" style="--c:var(--train)"><em>${longDate(b.d)}</em><b>${b.n}</b><small>${b.s}</small></li>`).join('')}</ol></section>
     <button class="btn tint t-train" data-a="sheet|labs" style="margin-bottom:14px">${ico('plus')}Enter results</button>
     <h2>Before you go</h2><section class="card">${list(BLOOD_PREP,'train')}</section>
     ${groups.map(g=>`<h2>${g}</h2><section class="card flush">${BLOOD.filter(b=>b.g===g).map(b=>{const l=latest[b.id],st=l?labState(b,l.v):null;return row({t:b.n,s:b.pl+(b.free?' · free':b.ask?' · free on request':''),r:l?`<b style="color:var(--ink)">${trim(l.v)}</b><span class="tag g-${st[1]}">${st[0]}</span>`:'<span class="num">'+labRange(b)+'</span>',a:'sheet|lab|'+b.id});}).join('')}</section>`).join('')}
@@ -473,8 +476,8 @@ function stats(d){
   for(let i=0;i<7;i++){ const x=addDays(d,-i); if(x<S.start) continue; const v=day(x); slots+=4; ate+=slotsFor(x).filter(s=>v.m&&v.m[s]).length; if(v.st){st+=v.st;sn++;} }
   let lifts=0; if(!phaseOf(S,d).light) for(const ex of new Set(daysWith(x=>x.ses&&x.ses.log).flatMap(k=>Object.keys(day(k).ses.log)))){ if(!EX[ex]||EX[ex].iso||EX[ex].kg===0) continue;
     const h=hist(ex), r=h.filter(q=>diffDays(q.d,d)<7), o=h.filter(q=>diffDays(q.d,d)>=7&&diffDays(q.d,d)<35); if(r.length&&o.length&&Math.max(...r.map(q=>best(q,ex)))<.95*Math.max(...o.map(q=>best(q,ex)))) lifts++; }
-  const from=addDays(d,-7);
-  return {now:a, rate:a&&b?(a.v-b.v)/b.v*100:null, rate2:a&&c?(a.v-c.v)/c.v*50:null, adherence:slots?ate/slots:0, steps:sn?st/sn:0, stepGoal:goalSteps(d), lifts, phase:phaseOf(S,d), firstWeek:from<S.start||phaseOf(S,from).k!==phaseOf(S,d).k};
+  const from=addDays(d,-7), two=addDays(d,-14), k=phaseOf(S,d).k, water=k==='cut'&&(two<addDays(S.start,7)||phaseOf(S,two).k!=='cut'); // after a holiday or a light week, water makes the two-week loss look too big
+  return {now:a, rate:a&&b?(a.v-b.v)/b.v*100:null, rate2:a&&c&&!water?(a.v-c.v)/c.v*50:null, adherence:slots?ate/slots:0, steps:sn?st/sn:0, stepGoal:goalSteps(d), lifts, phase:phaseOf(S,d), firstWeek:from<addDays(S.start,7)||phaseOf(S,from).k!==k};
 }
 
 /* ---------- charts */
@@ -513,7 +516,7 @@ function stepChart(el){
   const W=el.clientWidth, H=parseInt(el.style.height), m={t:14,r:51,b:24,l:6}, a=stepWeeks(), n=a.length, hi=Math.max(10000,...a.map(w=>Math.max(w.v||0,w.goal)))*1.02, cw=(W-m.l-m.r)/n, bw=Math.min(15,cw-5), q=Math.min(4,bw/2), base=H-m.b, X=i=>m.l+i*cw, Y=v=>m.t+(1-v/hi)*(base-m.t);
   const bar=(i,v)=>{ const x=X(i)+(cw-bw)/2, y=Math.min(base-q,Y(v)); return `<path d="M${x} ${base}V${y+q}Q${x} ${y} ${x+q} ${y}H${x+bw-q}Q${x+bw} ${y} ${x+bw} ${y+q}V${base}Z" fill="var(--move)"/>`; };
   let p=`M${X(0)} ${Y(a[0].goal)}`; a.forEach((w,i)=>{ if(i&&w.goal!==a[i-1].goal) p+=`V${Y(w.goal)}`; p+=`H${X(i+1)}`; });
-  const xs=[[X(0),'start',a[0].f],[X(n/2),'middle',addDays(a[0].f,45)],[X(n),'end',addDays(a[n-1].f,6)]], g=a[n-1].goal;
+  const xs=[[X(0),'start',a[0].f],[X(n/2),'middle',addDays(a[0].f,Math.floor(n*3.5))],[X(n),'end',addDays(a[n-1].f,6)]], g=a[n-1].goal;
   el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Average steps a day, week by week, and your goal">${[5000,10000].map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-m.r+8}" y="${Y(v)+4}">${fmt(v)}</text>`).join('')}${a.map((w,i)=>w.v?bar(i,w.v):'').join('')}<path d="${p}" fill="none" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/>${a.slice(-3).some(w=>w.v)?'':`<text x="${X(n)}" y="${Y(g)+18}" text-anchor="end">Goal ${fmt(g)}</text>`}${xs.map(([x,t,d])=>`<text x="${x}" y="${H-5}" text-anchor="${t}">${shortDate(d)}</text>`).join('')}
   <line class="x" y1="${m.t}" y2="${base}" stroke="var(--ink3)" opacity="0"/></svg><div class="tip" hidden></div>`;
   const tip=$('.tip',el), hair=$('.x',el);

@@ -105,29 +105,28 @@ const CARDIO = {
   intervals:{n:'4 × 4 intervals', min:38, d:'Warm up 8 minutes. Then 4 rounds: 4 minutes hard at 160 to 172 beats per minute, 3 minutes easy. Cool down 5 minutes.'}
 };
 
-/* Reps to leave in reserve, by week of the block (1 to 5). [big lifts, small lifts] */
+/* Reps to leave in reserve, by week of the block (1 to 5, a sixth week stays at 5). [big lifts, small lifts] */
 const EFFORT = [[3,2],[2,1],[2,1],[1,0],[1,0]];
 
 function roadmap(route){
   const L=(id,w,n)=>({id,k:'hold',light:1,from:w,to:w,n});
   const head=[
-    {id:'reset',k:'hold',light:1,from:1,to:1,n:'Reset',d:'About a third fewer sets, food at maintenance. You clear fatigue, collect your baseline and learn the app.'},
-    {id:'cut1',k:'cut',from:2,to:6,n:'Fat loss, block 1',d:'A small deficit and full training. Steps go up every week.'},
-    {...L('light1',7,'Light week'),d:'About a third fewer sets and maintenance food for 7 days. It clears fatigue before block 2.'},
-    {id:'cut2',k:'cut',from:8,to:12,n:'Fat loss, block 2',d:'Same system, new loads. Most of the visible change happens here.'},
-    {...L('light2',13,'Light week and review'),d:'Maintenance food over Easter. Repeat your blood tests and photos, then choose your route.'}
+    {id:'cut1',k:'cut',from:1,to:5,n:'Fat loss, block 1',d:'A small deficit and full training from day one. Steps go up every week.'},
+    {...L('light1',6,'Light week'),d:'About a third fewer sets and maintenance food for 7 days. It clears fatigue before block 2.'},
+    {id:'cut2',k:'cut',from:7,to:11,n:'Fat loss, block 2',d:'Same system, new loads. Most of the visible change happens here.'},
+    {...L('light2',12,'Light week and review'),d:'Maintenance food. Repeat your blood tests, compare your photos, then choose your route.'}
   ];
   const lean=[
-    {id:'hold',k:'hold',from:14,to:15,n:'Hold your new weight',d:'Two weeks at maintenance so the result sticks.'},
-    {id:'build1',k:'build',from:16,to:18,n:'Lean build, block 1',d:'About 185 kcal above maintenance. One more set on key lifts.'},
+    {id:'hold',k:'hold',from:13,to:14,n:'Hold your new weight',d:'Two weeks at maintenance, Easter included, so the result sticks.'},
+    {id:'build1',k:'build',from:15,to:18,n:'Lean build, block 1',d:'About 185 kcal above maintenance. One more set on key lifts.'},
     {...L('light3',19,'Light week'),d:'About a third fewer sets, maintenance food.'},
     {id:'build2',k:'build',from:20,to:24,n:'Lean build, block 2',d:'Add load slowly. Weight should rise by 0.1 to 0.25% a week, no more.'}
   ];
   const more=[
-    {id:'cut3',k:'cut',from:14,to:18,n:'Fat loss, block 3',d:'Only if you are still above 10% and feel good.'},
-    {...L('light3',19,'Light week'),d:'About a third fewer sets, maintenance food.'},
-    {id:'hold',k:'hold',from:20,to:21,n:'Hold your new weight',d:'Two weeks at maintenance so the result sticks.'},
-    {id:'build1',k:'build',from:22,to:24,n:'Lean build',d:'About 185 kcal above maintenance.'}
+    {id:'cut3',k:'cut',from:13,to:17,n:'Fat loss, block 3',d:'Only if you are still above 10% and feel good.'},
+    {...L('light3',18,'Light week'),d:'About a third fewer sets, maintenance food.'},
+    {id:'hold',k:'hold',from:19,to:20,n:'Hold your new weight',d:'Two weeks at maintenance so the result sticks.'},
+    {id:'build1',k:'build',from:21,to:24,n:'Lean build',d:'About 185 kcal above maintenance.'}
   ];
   const tail=[
     {...L('light4',25,'Light week'),d:'About a third fewer sets before your last blood test.'},
@@ -138,7 +137,7 @@ function roadmap(route){
 const KIND = {cut:{n:'Fat loss',d:-365},hold:{n:'Maintenance',d:0},build:{n:'Lean build',d:185}};
 
 /* Daily step goal by plan week */
-const STEP_GOAL = w => w<=1?6000 : w===2?7000 : w===3?8000 : w<=13?9000 : 8000;
+const STEP_GOAL = w => w<=1?6000 : w===2?7000 : w===3?8000 : w<=12?9000 : 8000;
 
 /* Large shops: closed on public holidays and on most Sundays. */
 const HOLIDAYS = {'2026-12-24':'Christmas Eve','2026-12-25':'Christmas Day','2026-12-26':'Second day of Christmas','2027-01-01':'New Year\'s Day','2027-01-06':'Epiphany','2027-03-28':'Easter Sunday','2027-03-29':'Easter Monday','2027-05-01':'Labour Day','2027-05-03':'Constitution Day','2027-05-16':'Pentecost','2027-05-27':'Corpus Christi'};
@@ -147,11 +146,11 @@ const OPEN_SUNDAYS = ['2027-01-31','2027-03-21','2027-04-25','2027-06-27'];
 const GAPS = [
   {ic:'walk', t:'Daily movement', s:'Your biggest gap', d:'Hard training does not make up for a day of sitting, and under 5,000 steps is low. In a review of 57 studies, 7,000 steps a day went with a 47% lower risk of early death than 2,000. Walking also burns fat without costing you recovery. Your goal climbs from 6,000 to 9,000 by week 4.'},
   {ic:'exit', t:'A plan for after the cut', s:'So the fat stays off', d:'Most people diet until they are lean, then have no next step. Yours is set: hold for two weeks, then a slow lean build with a calorie target.'},
-  {ic:'calm', t:'Light weeks and maintenance weeks', s:'Every sixth week', d:'Six hard sessions a week build up fatigue. In one trial, a full week off added no muscle and cost a little strength. So you keep training, with about a third fewer sets. It rests your joints and puts your blood tests at the right moment.'},
+  {ic:'calm', t:'Light weeks and maintenance weeks', s:'After every 5 or 6 weeks', d:'Six hard sessions a week build up fatigue. In one trial, a full week off added no muscle and cost a little strength. So you keep training, with about a third fewer sets. It rests your joints and puts your blood tests at the right moment.'},
   {ic:'moon', t:'Sleep after late training', s:'The hidden cost of late sessions', d:'In 14,689 people, hard exercise ending within 4 hours of sleep went with later and shorter sleep. In a small diet study, short sleep cut the share of weight lost as fat by 55%. Use the evening routine, and train at midday on Saturday.'},
   {ic:'heart', t:'Heart fitness', s:'Lifting alone does not cover it', d:'One cardio session on Sunday, alternating easy work and 4 × 4 intervals. Enough for your heart, too little to hurt your legs.'},
   {ic:'ruler', t:'A baseline you can trust', s:'A guess is not a baseline', d:'Guesses by eye are often several points too low. The app follows your 7-day weight average, your waist and your strength. A DXA scan in week 1 gives you a much better number.'},
-  {ic:'tube', t:'Blood tests at the right moment', s:'After a light week, not after leg day', d:'Heavy lifting can raise liver markers for at least 7 days and make a healthy liver look ill. Your three tests all sit at the end of light weeks.'},
+  {ic:'tube', t:'Blood tests at the right moment', s:'After easy days, not after leg day', d:'Heavy lifting can raise liver markers for at least 7 days and make a healthy liver look ill. So your first test comes before your first workout, and the others in or right after light weeks.'},
   {ic:'grain', t:'Checking for coeliac disease', s:'Gluten and lactose together', d:'Untreated coeliac disease can also cause lactose intolerance. If you have never been tested, ask for tTG-IgA and total IgA. The test only works while you still eat gluten, so talk to a doctor first if you have already stopped.'},
   {ic:'pill', t:'Supplement overlap', s:'Read the labels together', d:'Magnesium in Poland often comes with vitamin B6, and so do multivitamins. The European safe limit is 12 mg of B6 a day in total. Too much for months can damage nerves.'},
   {ic:'plane', t:'A travel and busy-week mode', s:'What usually breaks a plan', d:'Switch the day to Busy or Travel and the app changes your session and meals. Three short sessions a week are enough to hold your muscle.'},
