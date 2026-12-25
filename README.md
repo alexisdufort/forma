@@ -14,7 +14,7 @@ From then on it works full screen and without a connection.
 ## Your data
 
 There are no personal numbers in these files. What you type in and log stays on your phone.
-Use Settings, then "Back up", from time to time.
+Use Settings, then "Back up", about once a month. To restore, choose the saved file on the first screen or in Settings.
 
 ## Where things are
 

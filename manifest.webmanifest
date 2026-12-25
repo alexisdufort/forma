@@ -2,7 +2,6 @@
   "name": "Forma",
   "short_name": "Forma",
   "description": "Training, food and health plan for 26 weeks.",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

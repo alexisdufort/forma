@@ -259,7 +259,7 @@ const VIEWS = {
     <h2>What you might have missed</h2>${GAPS.map(g=>`<details><summary>${tile(g.ic,'move')}<span class="row-b"><b>${g.t}</b><small>${g.s}</small></span>${ico('down')}</summary><div>${g.d}</div></details>`).join('')}
     <h2>When life happens</h2><section class="card flush">${RULES.map(([a,b])=>`<div class="row plain"><span class="row-b"><b>${a}</b><small>${b}</small></span></div>`).join('')}</section>
     <h2>Evidence</h2><details><summary>${tile('list','grey')}<span class="row-b"><b>${SOURCES.length} sources</b><small>Studies and guidelines behind the plan</small></span>${ico('down')}</summary><div class="wide">${SOURCES.map(([a,b,u])=>`<p style="padding:8px 0"><a href="${u}" target="_blank" rel="noopener">${a}</a><br><small>${b}</small></p>`).join('')}</div></details>
-    <section class="card flush">${row({ic:'phone',c:'grey',t:'Put Forma on your Home Screen',a:'sheet|install'})}${row({ic:'tune',c:'grey',t:'Settings and backup',a:'sheet|settings'})}</section>
+    <section class="card flush">${window.claude||!installed()?row({ic:'phone',c:'grey',t:'Put Forma on your Home Screen',a:'sheet|install'}):''}${row({ic:'tune',c:'grey',t:'Settings and backup',a:'sheet|settings'})}</section>
     <p class="foot">Forma is coaching, not medical care. If a blood test or symptom worries you, see a doctor.</p>`;
   }
 };
@@ -385,14 +385,15 @@ const SHEETS = {
     const F=(k,n,t,s='',x='')=>`<label class="field"><span>${n}${s?`<small>${s}</small>`:''}</span><input id="s-${k}" type="${t}" data-s="${k}" value="${esc(S[k])}" ${x}></label>`, dec='inputmode="decimal"';
     return ['Settings',`<h2 style="margin-top:4px">Your day</h2><section class="card flush">${F('gym','Gym, Monday to Friday','time')}${F('gymSat','Gym, Saturday','time','Midday is better for your sleep')}${F('bed','Lights out','time')}${F('wake','Wake up','time')}</section>
     <h2>Your numbers</h2><section class="card flush">${F('start','Plan starts','date','Pick a Monday')}${F('weight','Starting weight, kg','text','',dec)}${F('height','Height, cm','text','',dec)}${F('bf','Body fat estimate, %','text','',dec)}${F('maint','Maintenance, kcal a day','text','The check-in adjusts this for you',dec)}</section>
-    <h2>Your data</h2><section class="card">${{synced:'Saved on this device and in your private Claude space, so it follows you to other devices.',local:'Saved on this device only. Copy a backup from time to time.'}[store.state]||'Saved on this device. Your Claude space cannot be reached right now. Forma will try again.'}<div class="btns"><button class="btn soft" data-a="export">${ico('share')}Back up</button><button class="btn soft" data-a="sheet|restore">Restore</button></div></section>
+    <h2>Your data</h2><section class="card">${{synced:'Saved on this device and in your private Claude space, so it follows you to other devices.',local:'Saved on this device only. Back up once a month: if you delete the app or lose the phone, your entries go with it.'}[store.state]||'Saved on this device. Your Claude space cannot be reached right now. Forma will try again.'}<div class="btns"><button class="btn soft" data-a="export">${ico('share')}Back up</button><button class="btn soft" data-a="sheet|restore">Restore</button></div></section>
     <button class="btn soft" style="color:var(--train-t)" data-a="sheet|wipe">${ico('trash')}Erase everything</button>`]; },
-  restore(){ return ['Restore a backup',`<p class="lead" style="margin-top:0">Paste the text of a backup. It replaces entries with the same date.</p><textarea id="f-paste" data-f="paste" aria-label="Backup text">${esc(UI.form.paste||'')}</textarea><button class="btn" data-a="restore" style="margin-top:12px">Restore</button>`]; },
+  restore(){ const C=!!window.claude; return ['Restore a backup',`<p class="lead" style="margin-top:0">${C?'Paste the text of a backup.':'Choose the file you saved.'} It replaces entries with the same date.</p>${C?'':`<label class="btn pick">${ico('list')}Choose the file<input type="file" id="f-file" accept=".json,application/json,text/plain" aria-label="Choose the backup file"></label><h2>Or paste its text</h2>`}<textarea id="f-paste" data-f="paste" aria-label="Backup text">${esc(UI.form.paste||'')}</textarea><button class="btn ${C?'':'soft'}" data-a="restore" style="margin-top:12px">${C?'Restore':'Restore the text'}</button>`]; },
   wipe(){ return ['Erase everything?',`<p class="lead" style="margin-top:0">This removes every weigh-in, workout, result and setting. You cannot undo it. Back up first if you are not sure.</p><button class="btn" style="background:var(--bad);color:#fff" data-a="wipe">Erase all my data</button><button class="btn soft" data-a="close" style="margin-top:10px">Keep my data</button>`]; },
-  backup(){ return ['Your backup',`<p class="lead" style="margin-top:0">Copy this text into Notes or a mail to yourself.</p><textarea id="f-out" readonly aria-label="Backup text">${esc(UI.form.out||'')}</textarea><button class="btn" data-a="copyout" style="margin-top:12px">${ico('copy')}Copy</button>`]; },
+  keepsafe(){ return ['Keep a copy',`<p class="lead" style="margin-top:0">Your week is saved, but only on this phone. Save a copy to Files or mail it to yourself.</p><button class="btn" data-a="export">${ico('share')}Back up now</button><button class="btn soft" data-a="close" style="margin-top:10px">Later</button>`]; },
+  backup([t]){ return [t||'Your backup',`<p class="lead" style="margin-top:0">Copy this text into Notes or a mail to yourself.</p><textarea id="f-out" readonly aria-label="Backup text">${esc(UI.form.out||'')}</textarea><button class="btn" data-a="copyout" style="margin-top:12px">${ico('copy')}Copy</button>`]; },
   install(){ const C=!!window.claude, L=(n,a)=>`<section class="card"><b>${n}</b><ol class="steps" style="margin-top:12px">${a.map(x=>`<li>${x}</li>`).join('')}</ol></section>`;
     return ['Put it on your Home Screen',L('iPhone',C?['Open this page in Safari, signed in to Claude.','Tap Share. If you don\'t see it, first tap the button with three lines next to the web address.','Scroll down and tap "Add to Home Screen".','Turn off "Open as Web App", then tap Add. With it on, the icon may open Claude\'s home page.']:['Open this page in Safari.','Tap Share. If you don\'t see it, first tap the button with three lines next to the web address.','Scroll down and tap "Add to Home Screen".','Leave "Open as Web App" on and tap Add.'])+
-    L('Android',['Open this page in Chrome.','Open the menu and tap "Add to Home screen".'])+(C?`<div class="note t-move">${tile('info','move')}<span><b>Want it full screen and offline?</b><small>On a phone, a page in Claude is only a shortcut. The full app has to run on a website. Ask Claude to help you set it up.</small></span></div>`:'')]; }
+    L('Android',['Open this page in Chrome.','Open the menu and tap "Add to Home screen".'])+(C?`<div class="note t-move">${tile('info','move')}<span><b>Want it full screen and offline?</b><small>On a phone, a page in Claude is only a shortcut. The full app has to run on a website. Ask Claude to help you set it up.</small></span></div>`:`<div class="note t-move">${tile('info','move')}<span><b>Already started in the browser?</b><small>The app on your Home Screen begins empty. Back up here first, then tap "I have a backup" there.</small></span></div>`)]; }
 };
 function openSheet(name,...args){
   const was=UI.sheet; UI.sheet={name,args,back:was&&was.name!==name&&['swap','supp','ex'].includes(name)?was:null};
@@ -564,7 +565,7 @@ const ACT = {
   got([k,i]){ const g={...((DB['shop-'+k]||{}).got||{})}; flip(g,i); UI.pop='got|'+k+'|'+i; store.put('shop-'+k,{got:g}); buzz(); render(); },
   async copylist([k]){
     const m=shopList(S,k,day), line=i=>FOODS[i].pl+', '+qty(i,m[i]).replace(/[a-z]{3,}$/,w=>w.startsWith('slice')?'kromki':'szt.'), part=f=>Object.keys(AISLES).filter(a=>FRESH.includes(a)===f).flatMap(a=>Object.keys(m).filter(i=>FOODS[i].a===a)).map(line).join('\n');
-    const t=part(true)+'\n\nSprawdź w domu:\n'+part(false); if(!await copy(t,'List copied')){ UI.form={out:t}; UI.sheet={name:'backup',args:[]}; drawSheet(true); }
+    const t=part(true)+'\n\nSprawdź w domu:\n'+part(false); if(!await copy(t,'List copied')){ UI.form={out:t}; UI.sheet={name:'backup',args:['Your list']}; drawSheet(true); }
   },
   health([k]){ UI.health=k; render(true); }, goblood(){ UI.health='blood'; closeSheet(); goTo('health'); }, gosupp(){ UI.health='stack'; goTo('health'); }, span([n]){ UI.span=+n; render(); },
   savenum([k]){ const v=num(UI.form[k]), c=NUMS[k]; if(v==null||v<c.min||v>c.max){ toast('Check the number: '+c.min+' to '+c.max+' '+c.u); return; } setDay(UI.date,x=>{ x[k]=v; }); buzz(); closeSheet(); render(); },
@@ -577,7 +578,7 @@ const ACT = {
   route([r]){ setS({route:r}); render(); }, stopcut(){ setS({cutStop:today()}); toast('From today you eat at maintenance'); render(); }, resumecut(){ setS({cutStop:null}); render(); },
   rate([k,v]){ UI.form[k]=v; redrawSheet(); },
   runcheck(){ const d=checkDay(), q=stats(d), f=UI.form, bad=['q1','q2','q3','q4'].filter(k=>f[k]==='0').length; f.res=decide({...q,bad}); if(num(f.wa)>50) setDay(d,x=>{ x.wa=num(f.wa); }); redrawSheet(); $('#layer .body').scrollTop=0; },
-  applycheck(){ const d=checkDay(), r=UI.form.res, q=stats(d); store.put('c-'+d,{t:r.t,dm:r.dm,brk:r.brk||0,rate:q.rate,w:q.now?q.now.v:null,q:[UI.form.q1,UI.form.q2,UI.form.q3,UI.form.q4]}); if(r.dm) setS({maint:S.maint+r.dm}); if(r.brk) setS({breakFrom:addDays(d,1),breakTo:addDays(d,8)}); closeSheet(); render(); toast(r.dm||r.brk?'Plan updated for next week':'Saved'); },
+  applycheck(){ const d=checkDay(), r=UI.form.res, q=stats(d); store.put('c-'+d,{t:r.t,dm:r.dm,brk:r.brk||0,rate:q.rate,w:q.now?q.now.v:null,q:[UI.form.q1,UI.form.q2,UI.form.q3,UI.form.q4]}); if(r.dm) setS({maint:S.maint+r.dm}); if(r.brk) setS({breakFrom:addDays(d,1),breakTo:addDays(d,8)}); if(store.state==='local'&&(!S.saved||diffDays(S.saved,today())>27)) { openSheet('keepsafe'); render(); return; } closeSheet(); render(); toast(r.dm||r.brk?'Plan updated for next week':'Saved'); },
   play, hideplay:endPlay, logset:logSet, finish(){ finish(); },
   reopen(){ setDay(PL().d,x=>{ x.ses.done=0; x.ses.t1=null; }); PL().end=false; drawPlayer(); },
   jump([i]){ PL().bi=+i; PL().ed=null; PL().k=''; drawPlayer(); $('.p-body').scrollTo({top:0,behavior:'smooth'}); },
@@ -586,12 +587,12 @@ const ACT = {
   rest([s]){ const r=PL().rest; if(!r) return; if(+s){ r.end+=15000; r.len+=15; tickRest(true); } else { PL().rest=null; tickRest(true); } },
   async export(){ const t=JSON.stringify(DB), n='forma-backup-'+today()+'.json';
     try{ const dl=window.claude&&claude.use&&await claude.use('downloads'); if(dl){ await dl.save({filename:n,data:t}); return; } }catch(e){ if(e&&e.code==='declined') return; }
-    try{ const f=new File([t],n,{type:'application/json'}); if(!window.claude&&navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f]}); return; } }catch(e){ if(e.name==='AbortError') return; }
+    try{ const f=new File([t],n,{type:'application/json'}); if(!window.claude&&navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f]}); setS({saved:today()}); if(UI.sheet&&UI.sheet.name==='keepsafe') closeSheet(); toast('Backed up'); return; } }catch(e){ if(e.name==='AbortError') return; }
     UI.form={out:t}; UI.sheet={name:'backup',args:[]}; drawSheet(false); },
-  async copyout(){ if(!await copy(UI.form.out||$('#f-out').value,'Copied')){ $('#f-out').select(); toast('Press and hold to copy'); } },
-  restore(){ try{ const o=JSON.parse(UI.form.paste); let n=0; for(const k in o) if(/^(d-|c-|labs-|shop-)\d{4}-\d\d-\d\d$|^settings$/.test(k)&&o[k]&&typeof o[k]==='object'){ store.put(k,o[k]); n++; } if(!n) throw 0; closeSheet(); render(); toast(n+' entries restored'); }catch(e){ toast('That text is not a Forma backup'); } },
+  async copyout(){ if(await copy(UI.form.out||$('#f-out').value,'Copied')){ if(!UI.sheet.args.length) setS({saved:today()}); } else { $('#f-out').select(); toast('Press and hold to copy'); } },
+  restore(){ try{ const o=JSON.parse(UI.form.paste); let n=0; for(const k in o) if(/^(d-|c-|labs-|shop-)\d{4}-\d\d-\d\d$|^settings$/.test(k)&&o[k]&&typeof o[k]==='object'){ store.put(k,o[k]); n++; } if(!n) throw 0; closeSheet(); render(); toast(n+' entries restored'); }catch(e){ toast('That is not a Forma backup'); } },
   here(){ UI.here=1; render(true); },
-  setup(){ const o={}; for(const [k,n,,,lo,hi] of BODY){ const v=num(UI.form[k]||''); if(v==null||v<lo||v>hi){ toast(n+': use a number from '+lo+' to '+hi); $('#f-'+k).focus(); return; } o[k]=v; }
+  setup(){ const o={}; for(const [k,n,,,lo,hi] of BODY){ const v=num($('#f-'+k).value); if(v==null||v<lo||v>hi){ toast(n+': use a number from '+lo+' to '+hi); $('#f-'+k).focus(); return; } o[k]=v; }
     setS({...o,maint:maintOf(o.weight,o.bf)}); UI.form={}; UI.tab='today'; UI.date=today(); if(document.activeElement) document.activeElement.blur(); render(true); toast('Your plan is ready'); },
   wipe(){ store.wipe(); UI.date=today(); closeSheet(); render(true); toast('Everything is erased'); }
 };
@@ -600,6 +601,7 @@ document.addEventListener('input',e=>{ const t=e.target; if(t.dataset.f) UI.form
 document.addEventListener('focusin',e=>{ const t=e.target, v=t.value; if(t.matches('.stepper input')) setTimeout(()=>{ if(t.value===v) t.select(); },30); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&UI.sheet) closeSheet(); if(e.key==='Enter'&&e.target.matches('.stepper input')) e.target.blur(); });
 document.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.s; if(!k) return; let v=e.target.value; if(['weight','height','bf','maint'].includes(k)){ v=num(v); const R={weight:[40,140],height:[140,210],bf:[4,40],maint:[1500,4500]}[k]; if(v==null||v<R[0]||v>R[1]){ toast('Use a number from '+R[0]+' to '+R[1]); e.target.value=S[k]; return; } } if(!v) return; if(k==='start'&&dow(v)!==0){ v=addDays(v,-dow(v)); toast('Moved to Monday '+shortDate(v)); e.target.value=v; } setS({[k]:v}); render(); });
+document.addEventListener('change',async e=>{ if(e.target.id!=='f-file') return; const f=e.target.files[0]; if(!f) return; try{ UI.form.paste=await f.text(); }catch(x){ UI.form.paste=''; } e.target.value=''; ACT.restore(); });
 // steppers: tap once, or hold to repeat
 let holdT; const stopHold=()=>{ clearTimeout(holdT); clearInterval(holdT); };
 document.addEventListener('pointerdown',e=>{ const b=e.target.closest('[data-step]'); if(!b) return; e.preventDefault(); const [k0,st]=b.dataset.step.split('|'), p=k0.startsWith('p:'), k=p?k0.slice(2):k0, o=p?UI.pf:UI.form;
@@ -614,7 +616,8 @@ document.addEventListener('pointerdown',e=>{ const g=e.target.closest('.grab'); 
 
 /* ---------- first opening: the Home Screen first, because an app there keeps its own data, then three numbers */
 const BODY = [['weight','Weight','kg','In the morning, before breakfast',40,140],['height','Height','cm','',140,210],['bf','Body fat','%','Your best guess is fine',4,40]];
-const inSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode:standalone)').matches;
+const installed = () => !!navigator.standalone||matchMedia('(display-mode:standalone)').matches;
+const inSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent)&&!installed();
 const hello = () => window.claude&&store.state==='wait'&&store.hint!=='slow'?'wait' : !window.claude&&inSafari()&&!UI.here?'add' : 'setup';
 const HELLO = {
   wait:()=>`<p>${store.hint?'Looking for your data':''}</p>`,
