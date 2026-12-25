@@ -74,7 +74,7 @@ const MEALS = {
     ing:[['skyr',250],['oats',40,1],['berries',150],['walnuts',15,.5],['flax',10],['brazil',5]],
     steps:['Thaw the berries overnight, or microwave them for 1 minute.','Mix the skyr with the oats and flaxseed.','Top with the berries and nuts.'],
     tip:'One Brazil nut covers your selenium for the day. Don\'t eat more than two.'},
-  overnightOats:{slot:'breakfast', n:'Overnight protein oats', t:3, cold:1, c1:'#AC8E68', ic:'jar',
+  overnightOats:{slot:'breakfast', n:'Overnight protein oats', t:3, eve:1, cold:1, c1:'#AC8E68', ic:'jar',
     ing:[['oats',45,1],['whey',30],['milk',200],['flax',10],['apple',170],['walnuts',10,.5]],
     steps:['The night before, stir oats, whey, flaxseed and milk in a jar.','Leave it in the fridge.','In the morning, add grated or diced apple and cinnamon.'],
     tip:'Make two jars at once. The second keeps for 2 days.'},

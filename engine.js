@@ -112,6 +112,7 @@ const COOKS = {
   2:{n:'Wednesday cook', eat:[[1,'lunch'],[2,'lunch'],[3,'lunch'],[0,'dinner'],[1,'dinner'],[2,'dinner']],
      buy:[[0,'dinner'],[1,'*'],[2,'*'],[3,'*']]}
 };
+const cookOf = (date,slot) => { for(let o=0;o<4;o++){ const k=addDays(date,-o), c=COOKS[dow(k)]; if(c&&c.eat.some(e=>e[0]===o&&e[1]===slot)) return k; } return null; }; // the cook a meal belongs to
 function cookDays(S,from,n=2){ const out=[]; for(let i=0;out.length<n&&i<21;i++){ const d=addDays(from,i); if(COOKS[dow(d)]) out.push(d); } return out; }
 function gather(S,cook,pairs,getDay){
   const sum={}, meals={};

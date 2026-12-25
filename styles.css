@@ -62,7 +62,7 @@ main:focus,main:focus-visible,.sheet:focus,.sheet:focus-visible{outline:0}
 .head p{color:var(--ink2);font-size:15px;font-weight:500}
 h1{font-size:34px;line-height:1.12;font-weight:700;letter-spacing:-.022em}
 h2{font-size:22px;line-height:1.2;font-weight:700;letter-spacing:-.015em;margin:30px 4px 12px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-h2 small{white-space:nowrap;font-weight:500;letter-spacing:0}
+h2 small{flex:none;white-space:nowrap;font-weight:500;letter-spacing:0}
 h2 button,.link{position:relative;font-size:16px;font-weight:500;letter-spacing:0;color:var(--tint,var(--move-t))}
 h3{font-size:17px;font-weight:600}
 .lead{color:var(--ink2);font-size:15px;margin:-6px 4px 12px}
@@ -136,6 +136,7 @@ textarea{width:100%;min-height:120px;border:0;border-radius:16px;background:var(
 /* ---------- today */
 .weekbar{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px;font-size:15px;font-weight:600}
 .weekbar div{display:flex;gap:4px}.weekbar button{position:relative;width:44px;height:36px;display:grid;place-items:center;color:var(--ink2);border-radius:12px}
+.weekbar button[disabled]{opacity:.35;pointer-events:none}
 .weekbar .now{width:auto;padding:0 12px;color:var(--train-t);font-weight:600}
 .week{display:grid;grid-template-columns:repeat(7,1fr);margin:0 0 14px}
 .week button{display:grid;justify-items:center;gap:5px;padding:7px 0 8px;border-radius:18px;font-size:13px;font-weight:600;color:var(--ink2)}
@@ -226,6 +227,21 @@ textarea{width:100%;min-height:120px;border:0;border-radius:16px;background:var(
 .dots li{position:relative;padding:0 0 9px 18px}.dots li:last-child,.steps li:last-child{padding-bottom:2px}
 .dots li::before{content:"";position:absolute;left:3px;top:.52em;width:6px;height:6px;border-radius:50%;background:var(--c,var(--ink3))}
 
+/* the week's menu: one card a day. Green means cooking */
+.card.wkd{padding-bottom:9px}
+.wkd-h{display:flex;align-items:center;gap:8px;width:100%;min-height:50px;padding:8px 16px 4px}
+.wkd-h>*{flex:none;white-space:nowrap}.wkd-h b{font-size:20px;font-weight:700;letter-spacing:-.018em}.wkd-h small{font-size:15px}
+.wkd-h .row-r{margin-left:auto;font-size:15px}
+.wkm{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:5px 16px}
+.wkm .mtile{width:36px;height:36px;border-radius:11px}.wkm .mtile .i{width:20px;height:20px;stroke-width:1.8}
+.wkm b{font-size:16px;font-weight:500;letter-spacing:-.006em;line-height:1.25}.wkm em,.meal em{font-style:normal;font-weight:500;color:var(--food-t)}
+.wkm small{font-size:13.5px;line-height:1.3}.wkm>.i{width:18px;height:18px;stroke-width:2.8;color:var(--food-t)}
+.wkm.done .mtile,.wkm.done .row-b{opacity:.5}
+.wkd-h:active,.wkm:active{background:var(--fill)}
+.jobs{display:flex;gap:8px;padding:3px 16px 7px}
+.jobs button{flex:auto;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:4px 10px;border-radius:15px;font-size:15px;font-weight:600;color:var(--food-t);background:color-mix(in srgb,var(--food) 14%,transparent)}
+.jobs button:active{background:color-mix(in srgb,var(--food) 26%,transparent)}.jobs .i{width:19px;height:19px}
+
 /* ---------- plan */
 .road li{position:relative;padding:0 0 20px 34px}
 .road li::before{content:"";position:absolute;left:5px;top:5px;width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 22%,transparent)}
@@ -240,7 +256,7 @@ summary::-webkit-details-marker{display:none}
 summary>.i{width:18px;height:18px;color:var(--ink3);transition:transform .25s;stroke-width:2.4}
 details[open]>summary>.i{transform:rotate(180deg)}
 details>div{padding:0 16px 16px 63px;font-size:16px}
-details>div.wide{padding-left:16px}
+details>div.wide{padding-left:16px}details>div.rows{padding:0 0 4px}
 
 /* ---------- charts */
 .chart{position:relative;touch-action:pan-y;margin:6px -4px 0}
@@ -312,17 +328,17 @@ details>div.wide{padding-left:16px}
 .win h3{font-size:30px;font-weight:700;letter-spacing:-.022em}
 
 @media (min-width:700px){.arcs{max-width:200px;margin:0 auto;width:100%}.arcs div{font-size:32px}.sheet{bottom:24px;border-radius:34px;max-height:calc(100% - 48px)}.sheet{transform:translateY(calc(100% + 60px))}}
-@media (max-width:374px){.dial{grid-template-columns:42% 1fr;gap:12px;padding:16px 14px 14px}.arcs div{font-size:22px}.leg b{font-size:18px}.leg b small{font-size:13px}.leg button{column-gap:7px}h1{font-size:31px}.seg button{font-size:13px}}
+@media (max-width:374px){.dial{grid-template-columns:42% 1fr;gap:12px;padding:16px 14px 14px}.arcs div{font-size:22px}.leg b{font-size:18px}.leg b small{font-size:13px}.leg button{column-gap:7px}h1{font-size:31px}.seg button{font-size:13px}.wkd-h{gap:6px}.wkd-h b{font-size:18px}.wkd-h small,.wkd-h .row-r{font-size:14px}.mhero{gap:10px;padding:16px 14px}.mhero>.i{width:46px;height:46px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 /* ---------- steps card on Today, before the plan starts */
-.steps{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;width:100%}
-.steps:active{background:color-mix(in srgb,var(--card) 88%,var(--ink))}
-.steps .h{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--move-t)}
-.steps .h .i{width:17px;height:17px}
-.steps b{font-size:27px;font-weight:700;letter-spacing:-.025em;line-height:1.15;margin-top:4px}
-.steps b small{font-size:15px;font-weight:500;letter-spacing:0}
-.steps b.empty{color:var(--ink3)}
-.steps .plus{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--move-t);background:color-mix(in srgb,var(--move) 13%,transparent)}
+.walked{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;width:100%}
+.walked:active{background:color-mix(in srgb,var(--card) 88%,var(--ink))}
+.walked .h{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--move-t)}
+.walked .h .i{width:17px;height:17px}
+.walked b{font-size:27px;font-weight:700;letter-spacing:-.025em;line-height:1.15;margin-top:4px}
+.walked b small{font-size:15px;font-weight:500;letter-spacing:0}
+.walked b.empty{color:var(--ink3)}
+.walked .plus{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--move-t);background:color-mix(in srgb,var(--move) 13%,transparent)}
 .track{grid-column:1/-1;height:10px;border-radius:5px;margin-top:13px;overflow:hidden;background:color-mix(in srgb,var(--move) 15%,transparent)}
 .track i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--move2),var(--move))}
