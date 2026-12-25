@@ -23,7 +23,7 @@ function phaseOf(S,date){
   const w=weekOf(S,date), map=roadmap(S.route);
   if(w<1) return {...map[0],w,before:1,k:'hold',light:1,bw:0};
   let p=map.find(x=>w>=x.from&&w<=x.to);
-  if(!p) p={id:'after',k:'hold',from:27,to:999,n:'Plan complete',d:'Ask your coach for the next block.'};
+  if(!p) p={id:'after',k:'hold',from:27,to:999,n:'Plan complete',d:'Send your backup to Claude, your coach, for the next six months.'};
   p={...p,w};
   if(p.k==='cut' && S.cutStop && date>=S.cutStop) p={...p,k:'hold',n:'Hold',d:'You stopped the cut. Food is at maintenance.'};
   if(p.k!=='hold' && S.breakFrom && date>=S.breakFrom && date<S.breakTo) p={...p,k:'hold',pause:1,n:'Recovery week',d:'Seven days at maintenance, then you carry on.'};
@@ -216,6 +216,17 @@ function planWeight(S,date){
   let w=S.weight; const n=diffDays(S.start,date);
   for(let i=0;i<n;i++){ const k=phaseOf(S,addDays(S.start,i)).k; w+=k==='cut'?-.05:k==='build'?.017:0; }
   return w;
+}
+
+/* The two years after the plan, from the studies in SOURCES: build at 0.1% a week with every sixth week light, and lose fat for
+   a few weeks each winter at 0.5% a week. Goal: 1 to 2 kg more muscle, at 10% body fat. */
+function roadAfter(S){
+  const lean=S.weight*(1-S.bf/100), at10=g=>(lean+g)/.9, w26=planWeight(S,addDays(S.start,182));
+  const walk=n=>{ let w=26, v=w26;
+    return [['build',30-n],['hold',2],['cut',n],['hold',2],['build',48-n],['hold',2],['cut',n],['hold',2],['build',18]].map(([k,m])=>{
+      const a=w, v0=v; w+=m; v*=k==='build'?1+.001*Math.round(m*5/6):k==='cut'?1-.005*m:1; return {k,a,b:w,v0,v1:v,from:addDays(S.start,a*7),to:addDays(S.start,w*7-1)}; }); };
+  const end=l=>l[l.length-1].v1, miss=l=>Math.abs(end(l)-at10(1)), legs=[3,4,5,6,7,8,9,10].map(walk).sort((x,y)=>miss(x)-miss(y))[0];
+  return {legs, cut:legs[2].b-legs[2].a, end:end(legs), goal:miss(legs)<1?[1,2].map(g=>Math.round(at10(g))):null, fat:Math.round(S.weight-lean-at10(1.5)*.1)};
 }
 
 /* Clock times for the day, built around the gym time. */

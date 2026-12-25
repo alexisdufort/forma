@@ -131,7 +131,7 @@ function roadmap(route){
   ];
   const tail=[
     {...L('light4',25,'Light week'),d:'Half the sets before your last blood test.'},
-    {id:'review',k:'hold',from:26,to:26,n:'Final review',d:'Photos, blood test and strength against day one. Then set the next six months.'}
+    {id:'review',k:'hold',from:26,to:26,n:'Final review',d:'Photos, blood test and strength against day one. Then send your backup to Claude, your coach, for the next six months.'}
   ];
   return [...head,...(route==='cut'?more:lean),...tail];
 }
@@ -169,15 +169,29 @@ const RULES = [
   ['Alcohol?','Up to 2 drinks a week during fat loss, never after training. Wheat beer and most beers contain gluten.']
 ];
 
+/* Why the years after the plan go slowly. */
+const SLOW = [
+  ['Trained muscles grow slowly','In 21 weeks of heavy training, the thigh muscles of beginners grew 5.6%. Those of strength athletes did not grow. Body scans of professional rugby players barely changed over 7 years.'],
+  ['More food does not speed it up','Men with about 10 years of lifting ate more for 8 weeks, 485 kcal a day by their own records. It gave them no clear extra muscle or strength. A 2026 review advises gaining only 0.1 to 0.25% of your weight a week.'],
+  ['You have time','World-class powerlifters were at their strongest at 35 on average.'],
+  ['What nobody has tested','Each step here has studies behind it. The full two-year cycle does not: the order is coaching judgement, so your results decide.']
+];
+
 const SOURCES = [
-  ['Training volume and frequency','Pelland et al., SportRxiv preprint','https://sportrxiv.org/index.php/server/preprint/view/460'],
+  ['Training volume and frequency','Pelland et al., Sports Medicine 2026','https://doi.org/10.1007/s40279-025-02344-w'],
   ['Training close to failure','Robinson et al., Sports Medicine 2024','https://doi.org/10.1007/s40279-024-02069-2'],
   ['Supersets save time without costing growth','Zhang et al., Sports Medicine 2025','https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12011898/'],
   ['Training in the stretched position','Wolf et al., PeerJ 2025','https://peerj.com/articles/18904'],
   ['Keeping muscle on minimal training','Spiering et al., 2021','https://pubmed.ncbi.nlm.nih.gov/33629972/'],
   ['Losing about 0.7% a week protects muscle','Garthe et al., 2011','https://doi.org/10.1123/ijsnem.21.2.97'],
   ['Deficits above 500 kcal cost muscle','Murphy and Koehler, 2022','https://doi.org/10.1111/sms.14075'],
-  ['Protein while dieting','Refalo et al., 2025','https://openrepository.aut.ac.nz/handle/10292/18694'],
+  ['Protein while dieting','Refalo et al., Strength and Conditioning Journal 2025','https://doi.org/10.1519/SSC.0000000000000888'],
+  ['Muscle growth: limits and best practice','Trexler et al., Strength and Conditioning Journal 2026','https://doi.org/10.1519/SSC.0000000000000986'],
+  ['Small and large calorie surpluses','Helms et al., Sports Medicine Open 2023','https://doi.org/10.1186/s40798-023-00651-y'],
+  ['Extra calories after 10 years of lifting','Henselmans et al., Nutrients 2026','https://doi.org/10.3390/nu18121961'],
+  ['Muscle growth in athletes and beginners','Ahtiainen et al., 2003','https://doi.org/10.1007/s00421-003-0833-3'],
+  ['Body scans of rugby players over 7 years','McHugh et al., 2021','https://doi.org/10.1055/a-1403-2906'],
+  ['Age of peak strength','Solberg et al., 2019','https://doi.org/10.1123/ijspp.2019-0093'],
   ['Sleep and fat loss','Nedeltcheva et al., 2010','https://doi.org/10.7326/0003-4819-153-7-201010050-00006'],
   ['Evening exercise and sleep','Leota et al., Nature Communications 2025','https://doi.org/10.1038/s41467-025-58271-x'],
   ['Caffeine and sleep','Gardiner et al., 2023','https://doi.org/10.1016/j.smrv.2023.101764'],

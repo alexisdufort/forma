@@ -177,7 +177,8 @@ const cardioOf = d => phaseOf(S,d).light||weekOf(S,d)%2?'easy':'intervals';
 function notes(d){
   const out=[], p=phaseOf(S,d), N=(ic,c,t,s,a='')=>out.push(`<${a?'button':'div'} class="note t-${c}" ${a?`data-a="${a}"`:''}>${tile(ic,c)}<span><b>${t}</b><small>${s}</small></span></${a?'button':'div'}>`);
   if(d===S.start&&shopDay(S,addDays(d,-1))===d) N('cart','food','Shops reopen today','They have been closed since Christmas Eve. Have what is at home for breakfast, buy lunch out, then shop and cook after work.');
-  if(d>S.start&&phaseOf(S,addDays(d,-1)).id!==p.id) N('plan',kindC(p),p.n+' starts today',p.d);
+  if(p.id==='after') N('plan','move','Your plan is complete','Tap to send your backup to Claude, your coach. Your next six months start from your real results.','export');
+  else if(d>S.start&&phaseOf(S,addDays(d,-1)).id!==p.id) N('plan',kindC(p),p.n+' starts today',p.d);
   const t=bloodDays(S).find(b=>b.d===addDays(d,1)); if(t) N('tube','train','Blood test tomorrow morning','Finish dinner by 22:00, then only water.','goblood');
   if(HOLIDAYS[d]) N('cal','supp',HOLIDAYS[d]+' in Poland','Large shops are closed today.');
   const x=day(d); if(x.mode==='busy') N('bolt','supp','Busy day','25-minute session, shop-bought lunch and a 15-minute dinner.');
@@ -258,13 +259,14 @@ const VIEWS = {
 
   plan(){
     const d=today(), p=phaseOf(S,d), map=roadmap(S.route), last=Object.keys(DB).filter(k=>k.startsWith('c-')).sort().pop();
-    const sun=addDays(d,6-dow(d)), c=last&&DB[last], endW=planWeight(S,addDays(S.start,91));
+    const sun=addDays(d,6-dow(d)), c=last&&DB[last], endW=planWeight(S,addDays(S.start,91)), over=p.id==='after', next=afterPlan();
     return head('Plan','26 weeks, from '+shortDate(S.start),['move','rest'])+
     `<section class="card"><h3>${trim(S.weight)} to about ${trim(Math.round(endW*2)/2)} kg by ${dfmt(addDays(S.start,83),{day:'numeric',month:'long'})}</h3><p style="color:var(--ink2);font-size:15px;margin-top:2px">${S.route==='cut'?'Then one more block, a hold and a short build.':'Then hold for three weeks and build slowly.'}</p><div class="chart" data-chart="road" style="height:186px"></div></section>
     <section class="card flush">${row({ic:'chart',c:'rest',t:'Weekly check-in',s:c?esc(c.t)+', '+shortDate(last.slice(2)):d<S.start?'First one on '+shortDate(addDays(S.start,6)):'Every Sunday. Next: '+(sun===d?'today':shortDate(sun)),a:'sheet|checkin'})}</section>
-    <h2>Roadmap</h2><section class="card" style="padding:20px 18px 2px"><ol class="road">${map.map(x=>{const a=addDays(S.start,(x.from-1)*7),b=addDays(S.start,x.to*7-1),now=p.w>=x.from&&p.w<=x.to&&!p.before;return `<li class="${b<d?'past':''}" style="--c:var(--${kindC(x)})"><em>${shortDate(a)} to ${shortDate(b)}</em>${now?'<span class="tag g-info">Now</span>':''}<b>${x.n}</b><small>${x.d}</small></li>`;}).join('')}</ol></section>
+    ${over?next:''}<h2>Roadmap</h2><section class="card" style="padding:20px 18px 2px"><ol class="road">${map.map(x=>{const a=addDays(S.start,(x.from-1)*7),b=addDays(S.start,x.to*7-1),now=p.w>=x.from&&p.w<=x.to&&!p.before;return `<li class="${b<d?'past':''}" style="--c:var(--${kindC(x)})"><em>${shortDate(a)} to ${shortDate(b)}</em>${now?'<span class="tag g-info">Now</span>':''}<b>${x.n}</b><small>${x.d}</small></li>`;}).join('')}</ol></section>
     <section class="card"><h3>After week 13</h3><p style="color:var(--ink2);font-size:15px;margin:4px 0 12px">Build if you are at or under 10% and your waist has stopped shrinking. Continue only if you are above that, sleep well and feel strong.</p>${seg([['build','Lean build'],['cut','5 more weeks']],S.route,'route')}</section>
     ${p.k==='cut'?`<button class="btn soft" data-a="stopcut" style="margin-bottom:14px">I am lean enough: move to maintenance</button>`:''}${S.cutStop?`<button class="btn soft" data-a="resumecut" style="margin-bottom:14px">Resume fat loss</button>`:''}
+    ${over?'':next}
     <h2>What you might have missed</h2>${GAPS.map(g=>`<details><summary>${tile(g.ic,'move')}<span class="row-b"><b>${g.t}</b><small>${g.s}</small></span>${ico('down')}</summary><div>${g.d}</div></details>`).join('')}
     <h2>When life happens</h2><section class="card flush">${RULES.map(([a,b])=>`<div class="row plain"><span class="row-b"><b>${a}</b><small>${b}</small></span></div>`).join('')}</section>
     <h2>Evidence</h2><details><summary>${tile('list','grey')}<span class="row-b"><b>${SOURCES.length} sources</b><small>Studies and guidelines behind the plan</small></span>${ico('down')}</summary><div class="wide">${SOURCES.map(([a,b,u])=>`<p style="padding:8px 0"><a href="${u}" target="_blank" rel="noopener">${a}</a><br><small>${b}</small></p>`).join('')}</div></details>
@@ -272,6 +274,20 @@ const VIEWS = {
     <p class="foot">Forma is coaching, not medical care. If a blood test or symptom worries you, see a doctor.</p>`;
   }
 };
+
+/* ---------- the two years after the plan */
+function afterPlan(){
+  const R=roadAfter(S), [b1,,c1,,b2]=R.legs, t=today(), last=R.legs[R.legs.length-1], y=dfmt(last.to,{year:'numeric'}), kg=v=>trim(Math.round(v*2)/2)+' kg';
+  const lows=[planWeight(S,addDays(S.start,91)),c1.v1,R.legs[6].v1], up=lows[0]<lows[1]&&lows[1]<lows[2];
+  const when=(a,b)=>shortDate(a)+' to '+dfmt(b,{day:'numeric',month:'short',year:'numeric'}), mo=s=>dfmt(s,{month:'long'});
+  const step=(a,b,k,n,s,em)=>`<li class="${b<t?'past':''}" style="--c:var(--${kindC({k})})"><em>${em||when(a,b)}</em><b>${n}</b><small>${s}</small></li>`;
+  return `<h2>After the plan</h2><section class="card" style="padding-bottom:2px"><h3>${R.goal?`${R.goal[0]} to ${R.goal[1]} kg at about 10% body fat`:'1 to 2 kg more muscle, and leaner every year'}</h3><p style="color:var(--ink2);font-size:15px;margin-top:2px">Your target for summer ${y}${R.goal?`: 1 to 2 kg more muscle${R.fat>0?` and about ${R.fat} kg less fat`:''} than at the start`:''}.</p><div class="chart" data-chart="after" style="height:186px"></div>
+    <p style="color:var(--ink2);font-size:15px;margin:8px 0 20px">This is an estimate: your results in ${mo(addDays(S.start,181))} set the real numbers. ${up?'Look at the low points. Each winter you get about as lean as before, but a little heavier. That is new muscle.':'Each winter takes you leaner, and the slow builds in between add muscle.'}</p>
+    <ol class="road">${step(b1.from,b1.to,'build','Slow build',`About ${trim(Math.round((b1.v1-b1.v0)/(b1.b-b1.a)*4.35*10)/10)} kg a month, up to about ${kg(b1.v1)}. Two muscles that lag in your ${mo(addDays(S.start,181))} photos get more sets.`)}
+    ${step(c1.from,c1.to,'cut','Short fat loss',`${c1.b-c1.a} weeks with the same rules as in block 1, down to about ${kg(c1.v1)}.`)}
+    ${step(b2.from,last.to,'build','The same cycle again',`Build until ${mo(b2.to)}, lose fat for ${c1.b-c1.a} weeks, then build into summer ${y}.`,'From '+dfmt(b2.from,{day:'numeric',month:'short',year:'numeric'}))}</ol></section>
+    <details><summary>${tile('info','move')}<span class="row-b"><b>Why it takes time</b><small>What the best studies show</small></span>${ico('down')}</summary><div class="wide">${SLOW.map(([a,b])=>`<p style="padding:0 0 12px"><b>${a}</b><br>${b}</p>`).join('')}</div></details>`;
+}
 
 /* ---------- the week's menu */
 const dates = (a,b) => dfmt(a,a.slice(0,7)===b.slice(0,7)?{day:'numeric'}:{day:'numeric',month:'long'})+' – '+dfmt(b,{day:'numeric',month:'long'});
@@ -463,7 +479,7 @@ function stats(d){
 
 /* ---------- charts */
 function drawCharts(root=document){ for(const el of $$('[data-chart]',root)){ const [k,a]=el.dataset.chart.split('|'); if(!el.clientWidth) continue;
-  if(k==='road') roadChart(el); if(k==='w') weightChart(el); if(k==='st') stepChart(el); if(k==='ex'){ const p=hist(a).reverse().map(h=>({d:h.d,v:best(h,a)})); lineChart(el,{dots:p,line:p,unit:'kg',c:'train',name:'Estimate'}); } } }
+  if(k==='road') roadChart(el); if(k==='after') afterChart(el); if(k==='w') weightChart(el); if(k==='st') stepChart(el); if(k==='ex'){ const p=hist(a).reverse().map(h=>({d:h.d,v:best(h,a)})); lineChart(el,{dots:p,line:p,unit:'kg',c:'train',name:'Estimate'}); } } }
 function ticks(lo,hi){ const st=[.5,1,2,5,10,20,50].find(s=>(hi-lo)/s<=4)||100, out=[]; for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st) out.push(v); return out; }
 function lineChart(el,{dots=[],line=[],plan=[],unit,c,name,from,to}){
   const W=el.clientWidth, H=parseInt(el.style.height), m={t:14,r:42,b:24,l:6}, all=[...dots,...line,...plan]; if(!all.length) return;
@@ -516,6 +532,21 @@ function roadChart(el){
   ${act.length>1?`<path d="${act.map((p,i)=>(i?'L':'M')+X(diffDays(S.start,p.d)/7)+' '+Y(p.v)).join('')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`:''}
   ${[[0,w[0],'start'],[li,low,'middle'],[26,w[26],'end']].map(([i,v,a])=>`<circle cx="${X(i)}" cy="${Y(v)}" r="6" fill="var(--card)" stroke="var(--ink)" stroke-width="2.5"/><text class="end" x="${X(i)+(a==='start'?-4:a==='end'?4:0)}" y="${Y(v)+(a==='middle'?24:-14)}" text-anchor="${a}">${v.toFixed(1)} kg</text>`).join('')}
   ${pos>.3&&pos<26?`<line x1="${X(pos)}" x2="${X(pos)}" y1="${m.t-8}" y2="${H-m.b}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="2 4"/>`:''}</svg><p class="leg2" style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin:6px 4px 0">${[['train','Fat loss'],['rest','Light'],['body','Hold'],['food','Build'],...(act.length>1?[['ink','You']]:[])].map(([c,l])=>`<span style="display:flex;align-items:center;gap:6px"><i style="width:14px;height:5px;border-radius:3px;background:var(--${c})"></i>${l}</span>`).join('')}</p>`; el.style.height='auto';
+}
+
+function afterChart(el){ // the plan and the two years after it
+  const W=el.clientWidth, H=186, m={t:42,r:14,b:24,l:14}, R=roadAfter(S), L=R.legs, N=L[L.length-1].b, w=[...Array(27)].map((_,i)=>planWeight(S,addDays(S.start,i*7))), all=[...w,...L.map(l=>l.v1)], lo=Math.min(...all), hi=Math.max(...all);
+  const X=i=>m.l+i/N*(W-m.l-m.r), base=H-m.b, Y=v=>m.t+(hi-v)/(hi-lo)*(base-30-m.t), low=Math.min(...w), wk=s=>diffDays(S.start,s)/7, pos=wk(today()), act=avgLine().filter(p=>p.d>=S.start&&wk(p.d)<=N);
+  const lows=[[w.indexOf(low),low],...L.filter(l=>l.k==='cut').map(l=>[l.b,l.v1])], y0=+S.start.slice(0,4)+1, years=[0,1,2].map(i=>[y0+i,Math.max(0,wk(y0+i+'-01-01')),Math.min(N,wk(y0+i+1+'-01-01'))]).filter(([,a,b])=>b-a>8);
+  const seg2=(pts,k,o)=>`<path d="${pts.map(([i,v],j)=>(j?'L':'M')+X(i)+' '+Y(v)).join('')}" fill="none" stroke="var(--${kindC(k)})" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"${o?' opacity=".62"':''}/>`;
+  el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Estimated weight until ${dfmt(L[L.length-1].to,{month:'long',year:'numeric'})}. Leanest points: ${lows.map(l=>l[1].toFixed(1)+' kg').join(', ')}"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:var(--move)" stop-opacity=".2"/><stop offset="1" style="stop-color:var(--move)" stop-opacity="0"/></linearGradient></defs>
+  <path d="${[...w.map((v,i)=>[i,v]),...L.map(l=>[l.b,l.v1])].map(([i,v],j)=>(j?'L':'M')+X(i)+' '+Y(v)).join('')}L${X(N)} ${base}L${X(0)} ${base}Z" fill="url(#ag)"/><line x1="${m.l}" x2="${W-m.r}" y1="${base}" y2="${base}" stroke="var(--line)"/>
+  ${years.map(([n,a,b])=>`${a>1?`<line x1="${X(a)}" x2="${X(a)}" y1="${base}" y2="${base+6}" stroke="var(--ink3)"/>`:''}<text x="${X((a+b)/2)}" y="${H-6}" text-anchor="middle">${n}</text>`).join('')}
+  ${roadmap(S.route).map(s=>seg2([...Array(s.to-s.from+2)].map((_,i)=>[s.from-1+i,w[s.from-1+i]]),s)).join('')}${L.map(l=>seg2([[l.a,l.v0],[l.b,l.v1]],l,1)).join('')}
+  <line x1="${X(26)}" x2="${X(26)}" y1="8" y2="${base}" stroke="var(--ink3)" stroke-dasharray="2 4"/><text x="${X(26)+6}" y="17">Plan ends</text>
+  ${act.length>1?`<path d="${act.map((p,i)=>(i?'L':'M')+X(wk(p.d))+' '+Y(p.v)).join('')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`:''}
+  ${lows.map(([i,v])=>`<circle cx="${X(i)}" cy="${Y(v)}" r="5" fill="var(--card)" stroke="var(--ink)" stroke-width="2.5"/><text class="end" x="${X(i)}" y="${Y(v)+22}" text-anchor="middle">${v.toFixed(1)}</text>`).join('')}
+  <circle cx="${X(N)}" cy="${Y(R.end)}" r="5" fill="var(--ink)"/><text class="end" x="${W-m.r+4}" y="${Math.min(Y(R.end)-13,m.t-13)}" text-anchor="end">${R.goal?`${R.goal[0]}–${R.goal[1]} kg`:'Target'}</text></svg>`; el.style.height='auto';
 }
 
 /* ---------- workout player */
