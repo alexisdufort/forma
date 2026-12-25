@@ -277,7 +277,7 @@ const VIEWS = {
 
 /* ---------- the two years after the plan */
 function afterPlan(){
-  const R=roadAfter(S), [b1,,c1,,b2]=R.legs, t=today(), last=R.legs[R.legs.length-1], y=dfmt(last.to,{year:'numeric'}), kg=v=>trim(Math.round(v*2)/2)+' kg';
+  const R=roadAfter(S), [b1,,c1,,b2]=R.legs, t=today(), last=R.legs[R.legs.length-1], y=dfmt(last.to,{year:'numeric'}), kg=v=>v.toFixed(1)+' kg'; // same numbers as the chart
   const lows=[planWeight(S,addDays(S.start,91)),c1.v1,R.legs[6].v1], up=lows[0]<lows[1]&&lows[1]<lows[2];
   const when=(a,b)=>shortDate(a)+' to '+dfmt(b,{day:'numeric',month:'short',year:'numeric'}), mo=s=>dfmt(s,{month:'long'});
   const step=(a,b,k,n,s,em)=>`<li class="${b<t?'past':''}" style="--c:var(--${kindC({k})})"><em>${em||when(a,b)}</em><b>${n}</b><small>${s}</small></li>`;
