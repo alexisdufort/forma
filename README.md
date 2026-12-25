@@ -1,0 +1,37 @@
+# Forma
+
+A 26-week plan as a phone app: training, food, supplements, blood tests and a weekly check-in.
+It starts on Monday 28 December 2026.
+
+## Put it on your iPhone
+
+1. Open the web address of this app in Safari.
+2. Follow the steps on the screen to add it to your Home Screen.
+3. Open Forma from its new icon and type in your weight, height and body fat.
+
+From then on it works full screen and without a connection.
+
+## Your data
+
+There are no personal numbers in these files. What you type in and log stays on your phone.
+Use Settings, then "Back up", from time to time.
+
+## Where things are
+
+| File | What it holds |
+|---|---|
+| `data-food.js` | Foods with Polish names and nutrition values, recipes, the two-week menu |
+| `data-plan.js` | Exercises, sessions, phases, rules, sources |
+| `data-health.js` | Supplements, blood tests, check-ups, warning signs |
+| `engine.js` | The coaching rules: portions, calories, loads, shopping dates, weekly decision |
+| `app.js`, `styles.css`, `icons.js` | The screens |
+| `manifest.webmanifest`, `sw.js`, `icon-*.png` | Home Screen icon and offline use |
+
+It is a plain web page without a build step, so any web host with HTTPS can serve this folder.
+After a file changes, open the app twice: the first opening downloads the new version, the second shows it.
+
+## Credits
+
+Most icons come from [Lucide](https://lucide.dev), ISC licence. There is no tracking and no other outside code.
+
+Forma is coaching, not medical care.
