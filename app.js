@@ -4,6 +4,7 @@ const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const clone = o => JSON.parse(JSON.stringify(o));
 const num = v => { const n=parseFloat(String(v).replace(',','.')); return isFinite(n)?n:null; };
+const numOf = (k,v) => { if(k!=='st') return num(v); const d=String(v??'').replace(/[.,]\d{0,2}$/,'').replace(/\D/g,''); return d?+d:null; }; // steps: "8,700" is a thousand separator
 const trim = n => String(Math.round(n*100)/100);
 const dfmt = (s,o) => new Intl.DateTimeFormat('en-GB',o).format(D(s));
 const longDate = s => dfmt(s,{weekday:'long',day:'numeric',month:'long'});
@@ -182,13 +183,19 @@ function notes(d){
   if(x.mode==='travel') N('plane','move','Travel day','Hotel gym session and restaurant meals. Aim for protein at every meal and the rest falls into place.','eat|out');
   return out.join('');
 }
+/* steps: a number for any day, or one weekly average on Sunday */
+const stepAvg = () => { const v=[...Array(7)].map((_,i)=>day(addDays(today(),-i)).st).filter(Boolean); return v.length?v.reduce((t,x)=>t+x,0)/v.length:null; };
+const stepWeeks = () => { const s=weekOf(S,today())>13?13:0; return [...Array(13)].map((_,i)=>{ const f=addDays(S.start,(s+i)*7), v=[...Array(7)].map((_,j)=>day(addDays(f,j)).st).filter(Boolean); return {n:s+i+1,f,goal:goalSteps(f),v:v.length?v.reduce((t,x)=>t+x,0)/v.length:null}; }); };
+const stepCard = d => { if(d>today()) return ''; const v=day(d).st, g=goalSteps(d); return `<button class="card steps" data-a="sheet|num|st"><span class="row-b"><span class="h">${ico('walk')}Steps</span><b class="${v==null?'empty':''}">${v==null?'Add':fmt(v)} <small>${v==null?'goal':'of'} ${fmt(g)}</small></b></span><span class="plus">${ico('plus')}</span><span class="track"><i style="width:${Math.min(1,(v||0)/g)*100}%"></i></span></button>`; };
+const stepHealth = () => { const v=stepAvg(), g=goalSteps(today()), full=stepWeeks().slice(-3).some(w=>w.v); // no room for the goal in the chart: say it above
+  return `<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"><div><small>${v?'Steps, 7-day average'+(full?' · goal '+fmt(g):''):'Steps, your goal'}</small><div class="big">${fmt(v||g)} <small>a day</small></div></div><button class="link" data-a="sheet|num|st" style="padding:8px 0;white-space:nowrap">Add steps</button></div><div class="chart" data-chart="st" style="height:142px"></div></section>`; };
 const VIEWS = {
   today(){
     const d=UI.date, t=today(), title=relDay(d);
     if(d<S.start){
       const n=diffDays(d,S.start), done=S.prep||{};
       return head(title,longDate(d),['train','supp'])+weekStrip()+
-      `<section class="hero rest"><p>Your plan starts</p><h2>${n===1?'Tomorrow':'In '+n+' days'}</h2><ul><li><b>${shortDate(S.start)}</b>first day</li><li><b>26</b>weeks</li><li><b>${trim(planWeight(S,addDays(S.start,91)))} kg</b>target in March</li></ul><button class="btn" data-a="date|${S.start}">Preview day one</button></section>
+      `<section class="hero rest"><p>Your plan starts</p><h2>${n===1?'Tomorrow':'In '+n+' days'}</h2><ul><li><b>${shortDate(S.start)}</b>first day</li><li><b>26</b>weeks</li><li><b>${trim(planWeight(S,addDays(S.start,91)))} kg</b>target in March</li></ul><button class="btn" data-a="date|${S.start}">Preview day one</button></section>${stepCard(d)}
       <h2>Get ready</h2><section class="card flush">${PREP(S).map(([k,a,b,o])=>`<div class="tl-i"><button class="tl-m" ${o?`data-a="${o}"`:`data-a="prep|${k}"`}><span class="row-b"><b>${a}</b><small>${b}</small></span></button>${check(done[k],'prep|'+k,a)}</div>`).join('')}</section>${shopDay(S,addDays(S.start,-1))===S.start?`<p class="foot">Large shops are closed until ${longDate(S.start)}, so your first shop and cook happen on day one.</p>`:''}`;
     }
     const p=progress(d), tl=timeline(d), now=new Date(), mins=now.getHours()*60+now.getMinutes();
@@ -306,7 +313,7 @@ const HEALTH = {
     const bp=bps.length?[0,1].map(i=>Math.round(bps.reduce((t,b)=>t+b[i],0)/bps.length)):null, bf=wa&&nk?navyBf(wa.v,nk.v,S.height):null, lw=lastOf('w');
     const T=(ic,c,n,v,u,s,a)=>`<button class="stat" style="--ct:var(--${c}-t)" data-a="${a}"><span class="h">${ico(ic)}${n}</span><b class="${v==null?'empty':''}">${v==null?'Add':v+' <small>'+u+'</small>'}</b><small>${s}</small></button>`;
     return `<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end"><div><small>${w?'7-day average':lw?'Last weigh-in':'Planned path'}</small><div class="big">${w?w.v.toFixed(1):lw?trim(lw.v):trim(S.weight)} <small>kg</small></div></div><button class="link" data-a="sheet|entries|w" style="padding:8px 0">All entries</button></div>
-      <div class="chart" data-chart="w" style="height:200px"></div>${seg([['30','Month'],['90','3 months'],['182','All']],String(UI.span),'span')}</section>
+      <div class="chart" data-chart="w" style="height:200px"></div>${seg([['30','Month'],['90','3 months'],['182','All']],String(UI.span),'span')}</section>${stepHealth()}
     <section class="tiles">${T('ruler','supp','Waist',wa?trim(wa.v):null,'cm','At the navel, relaxed. Aim under '+Math.round(S.height*.47)+' cm','sheet|num|wa')}${T('scale','body','Body fat',bf?'~'+bf.toFixed(0):'~'+S.bf,'%',bf?'From waist and neck, ±4 points':'Your estimate. Add waist and neck','sheet|num|nk')}${T('bed','rest','Sleep',sl?sl.toFixed(1):null,'hours','7-day average. Aim for 7.5 or more','sheet|num|sl')}${T('pulse','train','Resting pulse',rh?rh.v:null,'bpm','From your watch, or on waking','sheet|num|rh')}</section>
     <section class="card flush" style="margin-top:14px">${row({ic:'pulse',c:'train',t:'Blood pressure',s:bp?`<span class="tag g-${bpClass(...bp)[1]}">${bpClass(...bp)[0]}</span> average of ${bps.length}`:'Goal: under 120/70',r:bp?`<b style="color:var(--ink)">${bp[0]}/${bp[1]}</b>`:'',a:'sheet|bp'})}${row({ic:'moon',c:'rest',t:'Evening routine',s:'How to sleep well after late training',a:'sheet|evening'})}</section>
     <p class="foot">Photos every two weeks tell you more than any formula. Keep them in the Hidden album on your phone.</p>`;
@@ -339,7 +346,7 @@ const labState = (b,v) => b.id==='lpa'?(v<=75?['Low','good']:v<=125?['Grey zone'
 const NUMS = {
   w:{n:'Weight',u:'kg',st:.1,min:40,max:140,def:()=>(lastOf('w')||{v:S.weight}).v,s:'Morning, after the toilet, before food or drink.'},
   sl:{n:'Sleep',u:'hours',st:.25,min:2,max:12,def:()=>7.5,s:'Time asleep last night, from your watch or your best guess.'},
-  st:{n:'Steps',u:'steps',st:500,min:0,max:60000,def:()=>goalSteps(UI.date),s:'Copy the number from the Health app on your phone.'},
+  st:{n:'Steps',u:'steps',st:500,min:100,max:60000,def:()=>null,s:'Copy the number from the Health app. On Sunday, your weekly average is enough.'},
   wa:{n:'Waist',u:'cm',st:.5,min:50,max:140,def:()=>(lastOf('wa')||{v:80}).v,s:'At the navel, standing, after a normal breath out.'},
   nk:{n:'Neck',u:'cm',st:.5,min:25,max:60,def:()=>(lastOf('nk')||{v:38}).v,s:'Just under the Adam\'s apple. Used with your waist to estimate body fat.'},
   rh:{n:'Resting pulse',u:'bpm',st:1,min:30,max:120,def:()=>(lastOf('rh')||{v:58}).v,s:'Lying down after waking, or the value from your watch.'}
@@ -427,7 +434,7 @@ function stats(d){
 
 /* ---------- charts */
 function drawCharts(root=document){ for(const el of $$('[data-chart]',root)){ const [k,a]=el.dataset.chart.split('|'); if(!el.clientWidth) continue;
-  if(k==='road') roadChart(el); if(k==='w') weightChart(el); if(k==='ex'){ const p=hist(a).reverse().map(h=>({d:h.d,v:best(h,a)})); lineChart(el,{dots:p,line:p,unit:'kg',c:'train',name:'Estimate'}); } } }
+  if(k==='road') roadChart(el); if(k==='w') weightChart(el); if(k==='st') stepChart(el); if(k==='ex'){ const p=hist(a).reverse().map(h=>({d:h.d,v:best(h,a)})); lineChart(el,{dots:p,line:p,unit:'kg',c:'train',name:'Estimate'}); } } }
 function ticks(lo,hi){ const st=[.5,1,2,5,10,20,50].find(s=>(hi-lo)/s<=4)||100, out=[]; for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st) out.push(v); return out; }
 function lineChart(el,{dots=[],line=[],plan=[],unit,c,name,from,to}){
   const W=el.clientWidth, H=parseInt(el.style.height), m={t:14,r:42,b:24,l:6}, all=[...dots,...line,...plan]; if(!all.length) return;
@@ -456,6 +463,18 @@ function weightChart(el){
   const n=UI.span, end=addDays(S.start,182), t=today()<S.start?S.start:today(), from=n>=182?S.start:addDays(t,-Math.round(n*.6))<S.start?S.start:addDays(t,-Math.round(n*.6)), to=n>=182?end:addDays(from,n)>end?end:addDays(from,n);
   const plan=[]; for(let i=0;i<=diffDays(from,to);i++) plan.push({d:addDays(from,i),v:planWeight(S,addDays(from,i))});
   const cut=a=>a.filter(p=>p.d>=addDays(from,-1)&&p.d<=to); lineChart(el,{dots:cut(series('w')),line:cut(avgLine()),plan,unit:'kg',c:'body',name:'Weight',from,to});
+}
+function stepChart(el){
+  const W=el.clientWidth, H=parseInt(el.style.height), m={t:14,r:51,b:24,l:6}, a=stepWeeks(), n=a.length, hi=Math.max(10000,...a.map(w=>Math.max(w.v||0,w.goal)))*1.02, cw=(W-m.l-m.r)/n, bw=Math.min(15,cw-5), q=Math.min(4,bw/2), base=H-m.b, X=i=>m.l+i*cw, Y=v=>m.t+(1-v/hi)*(base-m.t);
+  const bar=(i,v)=>{ const x=X(i)+(cw-bw)/2, y=Math.min(base-q,Y(v)); return `<path d="M${x} ${base}V${y+q}Q${x} ${y} ${x+q} ${y}H${x+bw-q}Q${x+bw} ${y} ${x+bw} ${y+q}V${base}Z" fill="var(--move)"/>`; };
+  let p=`M${X(0)} ${Y(a[0].goal)}`; a.forEach((w,i)=>{ if(i&&w.goal!==a[i-1].goal) p+=`V${Y(w.goal)}`; p+=`H${X(i+1)}`; });
+  const xs=[[X(0),'start',a[0].f],[X(n/2),'middle',addDays(a[0].f,45)],[X(n),'end',addDays(a[n-1].f,6)]], g=a[n-1].goal;
+  el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Average steps a day, week by week, and your goal">${[5000,10000].map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-m.r+8}" y="${Y(v)+4}">${fmt(v)}</text>`).join('')}${a.map((w,i)=>w.v?bar(i,w.v):'').join('')}<path d="${p}" fill="none" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/>${a.slice(-3).some(w=>w.v)?'':`<text x="${X(n)}" y="${Y(g)+18}" text-anchor="end">Goal ${fmt(g)}</text>`}${xs.map(([x,t,d])=>`<text x="${x}" y="${H-5}" text-anchor="${t}">${shortDate(d)}</text>`).join('')}
+  <line class="x" y1="${m.t}" y2="${base}" stroke="var(--ink3)" opacity="0"/></svg><div class="tip" hidden></div>`;
+  const tip=$('.tip',el), hair=$('.x',el);
+  const show=e=>{ const i=Math.max(0,Math.min(n-1,Math.floor((e.clientX-el.getBoundingClientRect().left-m.l)/cw))), w=a[i], x=X(i)+cw/2; hair.setAttribute('x1',x); hair.setAttribute('x2',x); hair.setAttribute('opacity',1); tip.hidden=false; tip.style.left=Math.min(W-70,Math.max(70,x))+'px'; tip.innerHTML=w.v?`<b>${fmt(w.v)} a day</b>Week ${w.n} · goal ${fmt(w.goal)}`:`<b>Goal ${fmt(w.goal)}</b>Week ${w.n}`; };
+  const hide=()=>{ tip.hidden=true; hair.setAttribute('opacity',0); };
+  el.onpointerdown=el.onpointermove=show; el.onpointerleave=el.onpointercancel=hide; el.onpointerup=e=>{ if(e.pointerType!=='mouse') setTimeout(hide,1400); };
 }
 function roadChart(el){
   const W=el.clientWidth, H=186, m={t:34,r:14,b:26,l:14}, n=182, w=[...Array(27)].map((_,i)=>planWeight(S,addDays(S.start,i*7))), lo=Math.min(...w)-1.1, hi=Math.max(...w)+.3;
@@ -568,7 +587,7 @@ const ACT = {
     const t=part(true)+'\n\nSprawdź w domu:\n'+part(false); if(!await copy(t,'List copied')){ UI.form={out:t}; UI.sheet={name:'backup',args:['Your list']}; drawSheet(true); }
   },
   health([k]){ UI.health=k; render(true); }, goblood(){ UI.health='blood'; closeSheet(); goTo('health'); }, gosupp(){ UI.health='stack'; goTo('health'); }, span([n]){ UI.span=+n; render(); },
-  savenum([k]){ const v=num(UI.form[k]), c=NUMS[k]; if(v==null||v<c.min||v>c.max){ toast('Check the number: '+c.min+' to '+c.max+' '+c.u); return; } setDay(UI.date,x=>{ x[k]=v; }); buzz(); closeSheet(); render(); },
+  savenum([k]){ const v=numOf(k,UI.form[k]), c=NUMS[k]; if(v==null||v<c.min||v>c.max){ toast('Check the number: '+c.min+' to '+c.max+' '+c.u); return; } setDay(UI.date,x=>{ x[k]=v; }); buzz(); closeSheet(); render(); },
   delnum([k]){ setDay(UI.date,x=>{ x[k]=null; }); closeSheet(); render(); },
   edit([k,d]){ UI.date=d; UI.sheet=null; openSheet('num',k); drawSheet(false); },
   savebp(){ const a=num(UI.form.sys), b=num(UI.form.dia); if(!(a>70&&a<260&&b>35&&b<160&&a>b)){ toast('Check the two numbers'); return; } setDay(UI.date,x=>{ x.bp=[a,b]; }); closeSheet(); render(); if(a>=180||b>=110) setTimeout(()=>toast('Very high. Rest 5 minutes and measure again. If it repeats, get help today'),500); },
@@ -605,7 +624,7 @@ document.addEventListener('change',async e=>{ if(e.target.id!=='f-file') return;
 // steppers: tap once, or hold to repeat
 let holdT; const stopHold=()=>{ clearTimeout(holdT); clearInterval(holdT); };
 document.addEventListener('pointerdown',e=>{ const b=e.target.closest('[data-step]'); if(!b) return; e.preventDefault(); const [k0,st]=b.dataset.step.split('|'), p=k0.startsWith('p:'), k=p?k0.slice(2):k0, o=p?UI.pf:UI.form;
-  const go1=()=>{ const s=+st, v=(num(o[k])||0)+s, m=NUMS[k]; o[k]=Math.max(m?m.min:0,Math.round(v*100)/100); const i=$('#'+(p?'p-':'f-')+k); if(i) i.value=trim(o[k]); };
+  const go1=()=>{ const s=+st, v=(numOf(k,o[k])||0)+s, m=NUMS[k]; o[k]=Math.max(m?m.min:0,Math.round(v*100)/100); const i=$('#'+(p?'p-':'f-')+k); if(i) i.value=trim(o[k]); };
   go1(); buzz(); stopHold(); holdT=setTimeout(()=>{ holdT=setInterval(go1,75); },420); });
 for(const ev of ['pointerup','pointercancel','blur']) window.addEventListener(ev,stopHold);
 document.addEventListener('keydown',e=>{ const b=e.target.closest&&e.target.closest('[data-step]'); if(b&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); stopHold(); } });

@@ -314,3 +314,15 @@ details>div.wide{padding-left:16px}
 @media (min-width:700px){.arcs{max-width:200px;margin:0 auto;width:100%}.arcs div{font-size:32px}.sheet{bottom:24px;border-radius:34px;max-height:calc(100% - 48px)}.sheet{transform:translateY(calc(100% + 60px))}}
 @media (max-width:374px){.dial{grid-template-columns:42% 1fr;gap:12px;padding:16px 14px 14px}.arcs div{font-size:22px}.leg b{font-size:18px}.leg b small{font-size:13px}.leg button{column-gap:7px}h1{font-size:31px}.seg button{font-size:13px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ---------- steps card on Today, before the plan starts */
+.steps{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;width:100%}
+.steps:active{background:color-mix(in srgb,var(--card) 88%,var(--ink))}
+.steps .h{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--move-t)}
+.steps .h .i{width:17px;height:17px}
+.steps b{font-size:27px;font-weight:700;letter-spacing:-.025em;line-height:1.15;margin-top:4px}
+.steps b small{font-size:15px;font-weight:500;letter-spacing:0}
+.steps b.empty{color:var(--ink3)}
+.steps .plus{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--move-t);background:color-mix(in srgb,var(--move) 13%,transparent)}
+.track{grid-column:1/-1;height:10px;border-radius:5px;margin-top:13px;overflow:hidden;background:color-mix(in srgb,var(--move) 15%,transparent)}
+.track i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--move2),var(--move))}
