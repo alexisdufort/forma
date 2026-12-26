@@ -24,7 +24,8 @@ Use Settings, then "Back up", about once a month. To restore, choose the saved f
 | `data-plan.js` | Exercises, sessions, phases, rules, sources |
 | `data-health.js` | Supplements, blood tests, check-ups, warning signs |
 | `engine.js` | The coaching rules: portions, calories, loads, shopping dates, weekly decision |
-| `app.js`, `styles.css`, `icons.js` | The screens |
+| `ui.js`, `look.css` | The screens and how they look |
+| `art.js` | The pictures and icons, drawn as code |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | Home Screen icon and offline use |
 
 It is a plain web page without a build step, so any web host with HTTPS can serve this folder.
@@ -32,6 +33,6 @@ After a file changes, open the app twice: the first opening downloads the new ve
 
 ## Credits
 
-Most icons come from [Lucide](https://lucide.dev), ISC licence. There is no tracking and no other outside code.
+The pictures of food, training and tools were drawn for Forma. Some of the small line icons come from [Lucide](https://lucide.dev), ISC licence. There is no tracking and no other outside code.
 
 Forma is coaching, not medical care.
