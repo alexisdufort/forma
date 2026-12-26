@@ -90,7 +90,7 @@ const setS = o => { const x={...(DB.settings||{}),...o}; delete x.u; store.put('
 const daysWith = f => Object.keys(DB).filter(k=>k.startsWith('d-')&&f(DB[k])).map(k=>k.slice(2)).sort();
 
 /* ---------- screen state */
-const UI = {tab:'today',date:today(),seen:today(),eat:'menu',shop:null,span:90,past:false,sheet:null,stack:[],form:{},now:{},pl:null};
+const UI = {tab:'today',date:today(),seen:today(),eat:'menu',me:'size',shop:null,span:28,past:false,sheet:null,stack:[],form:{},now:{},pl:null};
 const clampDate = () => UI.date<S.start?S.start:UI.date;
 const kindC = p => p.light?'rest':p.k==='cut'?'train':p.k==='build'?'food':'body'; // checked for colour-blind readers
 const goalSteps = d => S.stepGoal||STEP_GOAL(weekOf(S,d));
@@ -189,6 +189,7 @@ const PREP = S => [
   ['blood1','Blood test on '+dayName(S.start),'Before 10:00, fasting, after 3 days without hard training. Not possible? The app moves it to '+dayMonth(bloodDays(S,1)[0].d)+'.','sheet|blood','blood'],
   ['kit','Buy the kit','Kitchen scale, 8 glass boxes, tape measure, upper-arm blood pressure monitor.','','weigh'],
   ['photo','Take day-one photos','Front, side and back. Morning, same light, same spot.','','photo'],
+  ['size','Take your measurements','Waist, chest, arm, thigh and neck. The pictures show where.','me|size','waist'],
   ['times','Check your times','Gym, bedtime and wake time set your whole day.','sheet|settings','sleep'],
   ['label','Read your supplement labels','Add up vitamin B6 across all of them. Stay under 12 mg a day.','sheet|supps','pills']
 ];
@@ -212,6 +213,7 @@ function timeline(d){ // k key, t time, p picture, n name, s line in the list, l
   if(blood) add('blood',c.wake+10,{p:'blood',n:'Blood test',s:'Fasting, before 10:00',l:['Fasting, before 10:00. Water is fine.'],b:[['Done','tick|blood'],['What to ask','sheet|blood']],open:'sheet|blood',...tick('blood')});
   if(w===1||i===6) add('bp',c.wake+5,{p:'press',n:'Blood pressure',s:x.bp?x.bp.join('/'):'After 5 minutes sitting',l:['Sit for 5 minutes, then take two readings.'],b:[['Enter it','sheet|bp']],done:!!x.bp,open:'sheet|bp',chk:'sheet|bp'});
   if(i===6&&w%2) add('photo',c.wake+15,{p:'photo',n:'Progress photos',s:'Front, side and back',l:['Front, side and back. Same light, same spot.'],b:[['Done','tick|photo']],...tick('photo')});
+  if(i===6&&w%4===0) add('size',c.wake+20,{p:'chest',n:'Monthly measurements',s:'Chest, arm, thigh and neck',l:['Chest, arm, thigh and neck. The pictures show where.'],b:[['Measure','me|size']],done:['ch','ar','th'].some(k=>x[k]!=null),open:'me|size',chk:'me|size'});
   for(const s of f.slots){ const m=f.meals[s], id=m.id, P=withMeal(f,s), a=s+'|'+d;
     add('m-'+s,c[s],{p:id,slot:s,n:SHORT[id],s:SLOTS[s]+({breakfast:' and supplements',lunch:', psyllium first',dinner:' and magnesium'}[s]||''),l:[effort(d,s,id),P?(s==='lunch'?'Psyllium in water 15 minutes before.':'With it: '+P[0][0].toLowerCase()+P[0].slice(1)+'.'):`${fmt(m.tot.k)} kcal, ${Math.round(m.tot.p)} g protein.`],b:[['Eaten','ate|'+a],[MEALS[id].est?'What to pick':'Recipe','sheet|meal|'+a]],done:!!(x.m&&x.m[s]),open:'sheet|meal|'+a,chk:'ate|'+a}); }
   if(!(sid&&c.gym<900)) add('walk',c.lunch+30,{p:'walk',n:'15-minute walk',s:'After lunch',l:[`Your goal today is ${fmt(goalSteps(d))} steps.`],b:[['Done','tick|walk'],['Add steps','sheet|num|st']],open:'sheet|num|st',...tick('walk')});
@@ -249,9 +251,9 @@ function notes(d){ // one at a time, the most useful first
 }
 const stepAvg = () => { const v=[...Array(7)].map((_,i)=>day(addDays(today(),-i)).st).filter(Boolean); return v.length?v.reduce((t,x)=>t+x,0)/v.length:null; };
 const stepWeeks = () => { const e=roadmap(S.route).find(x=>x.id==='light2').to, s=weekOf(S,today())>e?e:0; return [...Array(s?26-e:e)].map((_,i)=>{ const f=addDays(S.start,(s+i)*7), v=[...Array(7)].map((_,j)=>day(addDays(f,j)).st).filter(Boolean); return {n:s+i+1,f,goal:goalSteps(f),v:v.length?v.reduce((t,x)=>t+x,0)/v.length:null}; }); };
-const stepLine = d => { const v=day(d).st, g=goalSteps(d); return `<button class="walked" data-a="sheet|num|st">${ring('move',Math.min(1,(v||0)/g),'walk')}<span class="row-b"><b>${v?fmt(v):'Steps'}</b><small>${v?'of '+fmt(g)+' steps':'Goal: '+fmt(g)+' a day'}</small></span><span class="add">${ico('plus')}</span></button>`; };
+const stepLine = d => { const v=day(d).st, g=goalSteps(d); return `<button class="walked" data-a="sheet|num|st">${ring('move',Math.min(1,(v||0)/g),'walk')}<span class="row-b"><b>${v?fmt(v):'Steps'}</b><small>${v?'of '+fmt(g)+' steps':'Goal: '+fmt(g)+' a day'}</small></span><span class="pill">${v?'Edit':'Add'}</span></button>`; };
 function before(d){ // the days before the plan
-  const n=diffDays(d,S.start), done=S.prep||{}, P=PREP(S), x=day(S.start), sid=sessionOf(S.start,x), b=blocksFor(S,S.start,x), left=P.filter(q=>!done[q[0]]), ok=P.filter(q=>done[q[0]]);
+  const n=diffDays(d,S.start), done={...(TAPE.every(lastOf)?{size:1}:{}),...(S.prep||{})}, P=PREP(S), x=day(S.start), sid=sessionOf(S.start,x), b=blocksFor(S,S.start,x), left=P.filter(q=>!done[q[0]]), ok=P.filter(q=>done[q[0]]);
   return head(dayName(d),dayMonth(d)+backLink(d))+weekStrip()+
   `<section class="now" data-k="now-start">${pic(sid?SESSIONS[sid].g:'cardio')}<p class="lbl">${n===1?'Your plan starts tomorrow':'Your plan starts in '+n+' days'}</p><h2>${sid?SESSIONS[sid].n:'Rest day'} on ${dayName(S.start)}</h2><p>${dayMonth(S.start)}${sid?` at ${toHM(clock(S,S.start).gym)}. ${countSets(b)} sets, about ${minutesFor(b,modeOf(x))} minutes`:''}.</p><div class="btns lean"><button class="btn" data-a="date|${S.start}">See day one</button></div></section>`+
   notes(d)+(d<=today()?stepLine(d):'')+
@@ -298,22 +300,66 @@ const VIEWS = {
     return eatHead(dates(mon,addDays(mon,6))+(now?'':` <button class="link" data-a="week|${t}">This week</button>`),wk(-1)+wk(1))+weekMenu(mon);
   },
 
-  progress(){
-    const t=today(), p=phaseOf(S,t), w=avg7(d=>day(d).w,t), lw=lastOf('w'), diff=w?w.v-planWeight(S,t):0, n=p.before?0:Math.min(26,p.w), map=roadmap(S.route), due=checkDay();
-    const say=!lw?`Your plan takes you to about ${trim(Math.round(planWeight(S,cutEnd(S))*2)/2)} kg by ${dayMonth(addDays(cutEnd(S),-1))}.`:!w?'Weigh in on 3 mornings to see your average.':t<S.start?'This is your starting point.':Math.abs(diff)<.35?'Right on your plan.':`${Math.abs(diff).toFixed(1)} kg ${diff>0?'above':'under'} your plan. Your weekly check-in decides if food changes.`;
-    const V=(k,n,v,extra='')=>row(n,{r:(v||'Add')+extra,a:'sheet|metric|'+k});
-    const wa=lastOf('wa'), sl=mean('sl'), rh=lastOf('rh'), st=stepAvg(), bf=fatNow(), bp=bpNow(), lifts=liftStats(), ch=lifts.length?lifts.reduce((s,l)=>s+l.ch,0)/lifts.length:null, done=CHECKS.filter(checked).length, nb=tests().find(b=>b.d>=t);
-    return head('Progress',p.before?'Starts '+dayMonth(S.start):p.id==='after'?'26 weeks done':'Week '+p.w+' of 26',`<button class="round" data-a="sheet|settings" aria-label="Settings">${ico('tune')}</button>`)+
-    `<button class="hugo" data-a="sheet|metric|w"><span class="big">${w?w.v.toFixed(1):trim((lw||{v:S.weight}).v)} <small>kg</small></span><small>${w?'7-day average':lw?'Last weigh-in':'Starting weight'}</small></button><p class="say">${say}</p>
-    <div class="chart" data-chart="w" style="height:190px"></div>${seg([['30','Month'],['90','3 months'],['182','All']],String(UI.span),'span')}
-    ${due?note('review','Your weekly check-in is ready','2 minutes. It sets your calories.','sheet|checkin'):''}
-    <h2>Your numbers</h2><section class="card clear">${V('st','Steps',st&&fmt(st)+' a day')}${V('wa','Waist',wa&&trim(wa.v)+' cm')}${V('bf','Body fat','~'+(bf||S.bf).toFixed(0)+'%')}${V('sl','Sleep',sl&&sl.toFixed(1)+' hours')}${V('rh','Resting pulse',rh&&String(rh.v))}${V('bp','Blood pressure',bp&&bp.v.join('/'))}${row('Strength',{r:ch==null?'':(ch>=0?'+':'')+ch.toFixed(0)+'%',a:'sheet|strength'})}</section>
-    <h2>Your plan</h2><button class="card tapcard" data-a="sheet|plan"><span class="weeks" aria-hidden="true">${[...Array(26)].map((_,i)=>{ const x=map.find(q=>i+1>=q.from&&i+1<=q.to); return `<i class="${i+1<n?'was':i+1===n?'at':''}" style="--c:var(--${kindC(x)})"></i>`; }).join('')}</span><span class="row-b"><b>${p.before?map[0].n:p.n}</b><small>${p.before?`Starts on ${longDate(S.start)}.`:p.d}</small></span></button>
+  profile(){
+    const t=today(), p=phaseOf(S,t);
+    return head('My Profile',S.height+' cm · '+(p.before?'Starts '+dayMonth(S.start):p.id==='after'?'26 weeks done':'Week '+p.w+' of 26'),`<button class="round" data-a="sheet|settings" aria-label="Settings">${ico('tune')}</button>`)+
+    seg([['size','Measurements'],['report','Reports'],['plan','Plan']],UI.me,'me').replace('class="seg ','class="seg top ')+ME[UI.me]();
+  }
+};
+/* ---------- my profile: every number has its own row, its last value and its own button */
+const TAPE = ['wa','ch','ar','th','nk'];
+const ago = d => { const n=diffDays(d,today()); return n<=0?'Today':n===1?'Yesterday':n<14?n+' days ago':shortDate(d); };
+const newest = k => { if(k==='bp'){ const d=daysWith(x=>x.bp).pop(); return d&&{d,v:day(d).bp}; } return lastOf(k); };
+function sizeRow(k){
+  const c=NUMS[k], l=newest(k), fat=k==='bf'&&!l, est=fat?fatNow():null, now=l&&l.d===today(), due=l&&!now&&diffDays(l.d,today())>=c.every;
+  return `<div class="it me" data-k="me-${k}"><button class="it-m" data-a="sheet|metric|${k}">${pic(c.p)}<span class="row-b"><b>${c.n}</b><small>${l?`<b class="num">${show(k,l.v)}</b> · ${ago(l.d)}`:fat?`<b class="num">~${(est||S.bf).toFixed(0)}%</b> · ${est?'from waist and neck':'your estimate'}`:c.when}</small></span></button><button class="pill ${due?'due':''}" data-a="sheet|${k==='bp'?'bp':'num|'+k}" aria-label="${now?'Edit':'Add'} ${c.n.toLowerCase()}">${now?'Edit':'Add'}</button></div>`;
+}
+const goalLine = () => { const t=today(), c=cutEnd(S), [d,a]=t<c?[c,addDays(c,-1)]:[addDays(S.start,182),addDays(S.start,181)]; return t>a?'':`Goal: ${trim(Math.round(planWeight(S,d)*2)/2)} kg by ${dayMonth(a)}`; };
+const labsIn = () => { const ks=Object.keys(DB).filter(k=>k.startsWith('labs-')).sort(), v={}; for(const k of ks) Object.assign(v,DB[k].v); const a=BLOOD.filter(b=>v[b.id]!=null); return a.length?{d:ks[ks.length-1].slice(5),n:a.length,ok:a.filter(b=>labState(b,v[b.id])[1]==='good').length}:null; };
+const ME = {
+  size(){
+    const l=lastOf('w'), now=l&&l.d===today(), b=labsIn(), nb=tests().find(q=>q.d>=today());
+    return `<section class="now weight" data-k="me-w" data-a="sheet|metric|w">${pic('weigh','whole')}<p class="lbl ${now?'did':''}">${now?ico('check'):''}Weight</p><div class="big">${trim((l||{v:S.weight}).v)} <small>kg</small></div><p>${l?ago(l.d):'Your starting weight'}<br>${goalLine()}</p>${btns([[now?'Edit':'Add weight','sheet|num|w',now],l&&['History','sheet|metric|w',1]])}</section>
+    <h2>Body</h2>${['wa','bf','ch','ar','th','nk'].map(sizeRow).join('')}
+    <h2>Health</h2>${['bp','rh','sl','st'].map(sizeRow).join('')}<div class="it me" data-k="me-blood"><button class="it-m" data-a="sheet|blood">${pic('blood')}<span class="row-b"><b>Blood tests</b><small>${b?`<b class="num">${b.ok} of ${b.n}</b> in range · ${shortDate(b.d)}`:nb?'Next: '+shortDate(nb.d):'Twice a year'}</small></span></button><button class="pill" data-a="sheet|labs" aria-label="Add blood results">Add</button></div>
+    <p class="foot">Weigh in every morning and measure your waist on Sundays. The rest once a month is enough. A button turns red when it is time again.</p>`;
+  },
+  report(){
+    const t=today(), from=reportFrom(), before=t<S.start, a=avg7(d=>day(d).w,t), l=lastOf('w'), now=a?a.v:l?l.v:S.weight, then=from===S.start?S.weight:(avg7(d=>day(d).w,addDays(from,-1))||{}).v, by=l&&!before&&then!=null?now-then:null, gap=a?a.v-planWeight(S,t):0;
+    const say=before||!l?`Your plan takes you to about ${trim(Math.round(planWeight(S,cutEnd(S))*2)/2)} kg by ${dayMonth(addDays(cutEnd(S),-1))}.`:!a?'Weigh in on 3 mornings to see your average.':`${a.v.toFixed(1)} kg on average, ${Math.abs(gap)<.35?'right on your plan':Math.abs(gap).toFixed(1)+' kg '+(gap>0?'above':'under')+' your plan'}.`;
+    const big=by==null?`${trim(now)} <small>kg</small>`:`${plusMinus(by,1)} <small>kg ${{7:'this week',28:from===S.start?'since '+dayMonth(from):'in 4 weeks'}[UI.span]||'since '+dayMonth(from)}</small>`;
+    const h=habits(from,t), any=h.plan||h.meals||h.st||h.sl, M=(n,v,part,c)=>`<div style="--c:var(--${c})">${n}<b>${v}</b><span class="meter"><i style="width:${Math.round(100*Math.min(1,part||0))}%"></i></span></div>`;
+    const R=(k,s,f,tone)=>{ const q=change(s,from); return q?row(NUMS[k].n,{r:`<b>${f(q.v)}</b>${q.by==null||before?'':tag(plusMinus(q.by,k==='bf'||k==='sl'?1:2),tone(q.by))}`,a:'sheet|metric|'+k}):''; };
+    const cutting=phaseOf(S,t).k==='cut', down=v=>v<0?'good':v>0&&cutting?'warn':'grey', up=v=>v>0?'good':'grey', flat=()=>'grey', cm=v=>trim(v)+' cm';
+    const body=[R('wa',series('wa'),cm,down),R('bf',fatSeries(),v=>'~'+v.toFixed(0)+'%',down),R('ch',series('ch'),cm,up),R('ar',series('ar'),cm,up),R('th',series('th'),cm,up),R('nk',series('nk'),cm,flat)].join('');
+    const bp=bpNow(), lb=labsIn(), health=[bp&&row('Blood pressure',{r:`<b>${bp.v.join('/')}</b>${tag(...bpClass(...bp.v))}`,a:'sheet|metric|bp'}),R('rh',series('rh'),String,down),lb&&row('Blood tests',{r:`<b>${lb.ok} of ${lb.n}</b> in range`,a:'sheet|blood'})].filter(Boolean).join('');
+    const lifts=liftStats(from), ch=lifts.length?lifts.reduce((s,q)=>s+q.ch,0)/lifts.length:null, weeks=Object.keys(DB).filter(k=>k.startsWith('c-')).sort().reverse(), due=checkDay();
+    return (due?note('review','Your weekly check-in is ready','2 minutes. It sets your calories.','sheet|checkin'):'')+
+    (before?'':`<div class="chips left">${[[7,'Week'],[28,'Month'],[182,'All']].map(([n,q])=>`<button aria-pressed="${n===UI.span}" data-a="span|${n}">${q}</button>`).join('')}</div>`)+
+    `<button class="hugo" data-a="sheet|metric|w"><span class="big">${big}</span></button><p class="say">${say}</p><div class="chart" data-chart="w" style="height:190px"></div>
+    ${any?`<h2>Habits</h2><div class="macro four4">${M('Workouts',h.plan?h.ses+'/'+h.plan:'0',h.plan&&h.ses/h.plan,'train')}${M('Meals',h.meals?Math.round(100*h.ate/h.meals)+'%':'0%',h.meals&&h.ate/h.meals,'food')}${M('Steps',h.st?fmt(h.st):'0',h.st&&h.st/goalSteps(t),'move')}${M('Sleep',h.sl?h.sl.toFixed(1)+' h':'0 h',h.sl&&h.sl/7.5,'rest')}</div>`:''}
+    <h2>Body</h2>${clear(body+(ch==null?'':row('Strength',{r:tag(plusMinus(ch,0)+'%',ch>=1?'good':ch<-3?'bad':'grey'),a:'sheet|strength'}))||row('Add your first measurements',{a:'me|size'}))}
+    ${health?`<h2>Health</h2>${clear(health)}`:''}
+    <h2>Weekly reports</h2>${weeks.length?clear((UI.past?weeks:weeks.slice(0,4)).map(k=>row('Week '+weekOf(S,k.slice(2)),{s:esc(DB[k].t),r:DB[k].w?DB[k].w.toFixed(1)+' kg':'',a:'sheet|week|'+k.slice(2)})).join(''))+(weeks.length>4?`<button class="fold" data-a="fold" aria-expanded="${UI.past}">${UI.past?'Show less':'Show all '+weeks.length}${ico('down')}</button>`:''):lead(`Your first one comes on ${longDate(nextCheck())}, after your weekly check-in.`)}`;
+  },
+  plan(){
+    const t=today(), p=phaseOf(S,t), n=p.before?0:Math.min(26,p.w), map=roadmap(S.route), due=checkDay(), done=CHECKS.filter(checked).length;
+    return `<button class="card tapcard" data-a="sheet|plan"><span class="weeks" aria-hidden="true">${[...Array(26)].map((_,i)=>{ const x=map.find(q=>i+1>=q.from&&i+1<=q.to); return `<i class="${i+1<n?'was':i+1===n?'at':''}" style="--c:var(--${kindC(x)})"></i>`; }).join('')}</span><span><span class="row-b"><b>${p.before?map[0].n:p.n}</b><small>${p.before?`Starts on ${longDate(S.start)}.`:p.d}</small></span>${go}</span></button>
     <section class="card clear">${row('Weekly check-in',{r:due?'Ready':DB['c-'+t]?'Done':shortDate(nextCheck()),a:'sheet|checkin'})}${row('After '+dfmt(addDays(S.start,181),{month:'long'}),{r:'2 years',a:'sheet|after'})}</section>
-    <h2>Health</h2><section class="card clear">${row('Supplements',{a:'sheet|supps'})}${row('Blood tests',{r:nb?shortDate(nb.d):'',a:'sheet|blood'})}${row('Health checks',{r:done?done+' of '+CHECKS.length:'',a:'sheet|checks'})}${row('Guide',{a:'sheet|guide'})}</section>
+    <h2>Health</h2><section class="card clear">${row('Supplements',{a:'sheet|supps'})}${row('Health checks',{r:done?done+' of '+CHECKS.length:'',a:'sheet|checks'})}${row('Guide',{a:'sheet|guide'})}</section>
     <p class="foot">Forma is coaching, not medical care. If a result or a symptom worries you, see a doctor.</p>`;
   }
 };
+/* What a report compares: the newest number with the one you had when the period began */
+const reportFrom = () => { const a=addDays(today(),1-UI.span); return UI.span>=182||a<S.start?S.start:a; };
+const change = (s,from) => { const q=s[s.length-1], was=s.filter(p=>p.d<from).pop()||s[0]; return q?{v:q.v,by:was.d<q.d?q.v-was.v:null}:null; };
+const plusMinus = (n,k) => { const v=+Math.abs(n).toFixed(k); return (v?n>0?'+':'\u2212':'')+v; };
+function habits(from,to){ // today only counts once it is done
+  const t=today(), h={ses:0,plan:0,ate:0,meals:0}, st=[], sl=[], avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  for(let d=from;d<=to&&d<=t;d=addDays(d,1)){ const x=day(d), sid=sessionOf(d,x), ok=!!(x.ses&&x.ses.done), n=slotsFor(d), e=n.filter(s=>x.m&&x.m[s]).length;
+    if(sid&&(d<t||ok)){ h.plan++; if(ok) h.ses++; } h.ate+=e; h.meals+=d<t?n.length:e; if(x.st) st.push(x.st); if(x.sl) sl.push(x.sl); }
+  return {...h,st:avg(st),sl:avg(sl)};
+}
 const byTap = q => /^(tick|ate)/.test(q.chk); // things one tap can settle. A weigh-in needs a number, a workout has its log
 const checked = c => { const at=(S.checks||{})[c.id]; return at&&(!c.rep||diffDays(at,today())<c.rep); };
 const nextCheck = () => { const t=today(); return t<S.start?addDays(S.start,6):addDays(t,dow(t)===6?(DB['c-'+t]?7:0):6-dow(t)); };
@@ -361,9 +407,9 @@ function hist(ex,all){ // newest first, light weeks left out
   return daysWith(x=>x.ses&&x.ses.log&&x.ses.log[ex]&&x.ses.log[ex].length&&(all||!x.ses.light)).reverse().map(d=>({d,sets:day(d).ses.log[ex]}));
 }
 const best = (h,ex) => Math.max(...h.sets.map(s=>e1rm((s[0]||0)+(EX[ex].bw?S.weight:0),s[1]||0))); // body weight counts on pull-ups and dips
-function liftStats(){
+function liftStats(from){
   const ids=new Set(); for(const d of daysWith(x=>x.ses&&x.ses.log)) for(const e in day(d).ses.log) ids.add(e);
-  return [...ids].filter(e=>EX[e]&&!EX[e].iso&&EX[e].kg!==0).map(ex=>{ const h=hist(ex).reverse(), pts=h.map(q=>best(q,ex)); return {ex,pts,best:Math.max(...pts),ch:pts.length?(pts[pts.length-1]/pts[0]-1)*100:0,n:h.length}; }).filter(l=>l.n>1&&l.best>0).sort((a,b)=>b.n-a.n).slice(0,8);
+  return [...ids].filter(e=>EX[e]&&!EX[e].iso&&EX[e].kg!==0).map(ex=>{ let h=hist(ex).reverse(); if(from) h=h.slice(Math.max(0,h.filter(q=>q.d<from).length-1)); const pts=h.map(q=>best(q,ex)); return {ex,pts,best:Math.max(...pts),ch:pts.length?(pts[pts.length-1]/pts[0]-1)*100:0,n:h.length}; }).filter(l=>l.n>1&&l.best>0).sort((a,b)=>b.n-a.n).slice(0,8);
 }
 function spark(p){ const lo=Math.min(...p),hi=Math.max(...p),r=hi-lo||1; const q=p.map((v,i)=>[4+i/(p.length-1||1)*62,25-(v-lo)/r*20]); const e=q[q.length-1]; return `<svg class="spark" viewBox="0 0 74 30" aria-hidden="true"><polyline points="${q.map(a=>a.map(n=>n.toFixed(1)).join()).join(' ')}" fill="none" stroke="var(--ink3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${e[0]}" cy="${e[1]}" r="4" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/></svg>`; }
 
@@ -373,28 +419,31 @@ const lastOf = k => { const s=series(k); return s[s.length-1]; };
 const mean = (k,n=7) => { const a=avg7(d=>day(d)[k],today()); return a?a.v:null; };
 const bpClass = (s,d) => s>=135||d>=85?['High','bad']:s>=120||d>=70?['Elevated','warn']:['Good','good'];
 const bpNow = () => { const b=daysWith(x=>x.bp).slice(-7).map(d=>day(d).bp); return b.length?{v:[0,1].map(i=>Math.round(b.reduce((t,q)=>t+q[i],0)/b.length)),n:b.length}:null; };
-const fatNow = () => { const wa=lastOf('wa'), nk=lastOf('nk'); return wa&&nk?navyBf(wa.v,nk.v,S.height):null; };
+const fatSeries = () => { const own=series('bf'), nk=series('nk'), wa=series('wa'); return own.length||!nk.length?own:wa.map((p,i)=>({d:p.d,v:navyBf(p.v,(i<wa.length-1&&nk.filter(q=>q.d<=p.d).pop()||nk[nk.length-1]).v,S.height)})).filter(p=>p.v); }; // your own numbers win, otherwise from waist and neck
+const fatNow = () => { const s=fatSeries(); return s.length?s[s.length-1].v:null; };
 const labRange = b => b.lo!=null&&b.hi!=null?b.lo+' to '+b.hi:b.lo!=null?'over '+b.lo:'up to '+b.hi;
 const labState = (b,v) => b.id==='lpa'?(v<=75?['Low','good']:v<=125?['Grey zone','warn']:['High','bad']):b.lo!=null&&v<b.lo?['Low','warn']:b.hi!=null&&v>b.hi?['High','warn']:['In range','good'];
-const NUMS = {
-  w:{n:'Weight',u:'kg',st:.1,min:40,max:140,def:()=>(lastOf('w')||{v:S.weight}).v,s:'In the morning, after the toilet, before food or drink.'},
-  sl:{n:'Sleep',u:'hours',st:.25,min:2,max:12,def:()=>7.5,s:'Time asleep last night, from your watch or your best guess.'},
-  st:{n:'Steps',u:'steps',st:500,min:100,max:60000,def:()=>null,s:'Copy the number from the Health app. On Sunday, your weekly average is enough.'},
-  wa:{n:'Waist',u:'cm',st:.5,min:50,max:140,def:()=>(lastOf('wa')||{v:80}).v,s:'At the navel, standing, after a normal breath out.'},
-  nk:{n:'Neck',u:'cm',st:.5,min:25,max:60,def:()=>(lastOf('nk')||{v:38}).v,s:'Just under the Adam\'s apple. Used with your waist to estimate body fat.'},
-  rh:{n:'Resting pulse',u:'bpm',st:1,min:30,max:120,def:()=>(lastOf('rh')||{v:58}).v,s:'Lying down after waking, or the value from your watch.'}
+const NUMS = { // p picture, every how many days it is due, when for the row, s how to measure
+  w:{n:'Weight',u:'kg',st:.1,min:40,max:140,p:'weigh',every:1,when:'Every morning',def:()=>(lastOf('w')||{v:S.weight}).v,s:'In the morning, after the toilet, before food or drink.'},
+  wa:{n:'Waist',u:'cm',st:.5,min:50,max:140,p:'waist',every:7,when:'Every Sunday',def:()=>(lastOf('wa')||{v:80}).v,s:'At the navel, standing, after a normal breath out.'},
+  bf:{n:'Body fat',u:'%',st:.5,min:3,max:45,p:'fat',every:28,when:'Once a month',def:()=>S.bf,s:'From a smart scale or a scan. No device? Add your waist and neck instead.'},
+  ch:{n:'Chest',u:'cm',st:.5,min:60,max:170,p:'chest',every:28,when:'Once a month',def:()=>(lastOf('ch')||{v:100}).v,s:'Around the nipples, arms down, after a normal breath out.'},
+  ar:{n:'Upper arm',u:'cm',st:.5,min:18,max:70,p:'arm',every:28,when:'Once a month',def:()=>(lastOf('ar')||{v:36}).v,s:'Right arm, bent and tense, at its thickest point.'},
+  th:{n:'Thigh',u:'cm',st:.5,min:30,max:100,p:'thigh',every:28,when:'Once a month',def:()=>(lastOf('th')||{v:56}).v,s:'Right leg, standing, halfway between hip and knee.'},
+  nk:{n:'Neck',u:'cm',st:.5,min:25,max:60,p:'neck',every:28,when:'Once a month',def:()=>(lastOf('nk')||{v:38}).v,s:'Just under the Adam\'s apple. Used with your waist to estimate body fat.'},
+  bp:{n:'Blood pressure',p:'press',every:7,when:'Every Sunday'},
+  rh:{n:'Resting pulse',u:'bpm',st:1,min:30,max:120,p:'pulse',every:7,when:'Once a week',def:()=>(lastOf('rh')||{v:58}).v,s:'Lying down after waking, or the value from your watch.'},
+  sl:{n:'Sleep',u:'hours',st:.25,min:2,max:12,p:'sleep',every:7,when:'In the morning',fresh:1,def:()=>(lastOf('sl')||{v:7.5}).v,s:'Time asleep last night, from your watch or your best guess.'},
+  st:{n:'Steps',u:'steps',st:500,min:100,max:60000,p:'walk',every:7,when:'In the evening',fresh:1,def:()=>null,s:'Copy the number from the Health app. On Sunday, your weekly average is enough.'}
 };
-const show = (k,v) => k==='st'?fmt(v)+' steps':trim(v)+' '+NUMS[k].u;
-/* Type any number and Forma works out what it is: from its size, and from how close it is to your last one. */
-function guess(raw){
-  const t=String(raw??'').trim(), many=/^\d{1,3}[ .,]\d{3}$/.test(t), st=numOf('st',t), v=num(t); if(v==null) return [];
-  if(many||v>=300) return st>=NUMS.st.min&&st<=NUMS.st.max?['st']:[];
-  return [['w',4],['wa',5],['rh',9],['nk',3],['sl',2]].filter(([k])=>v>=NUMS[k].min&&v<=NUMS[k].max).map(([k,tol])=>[k,Math.abs(v-NUMS[k].def())/tol]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);
-}
+const show = (k,v) => k==='bp'?v.join('/'):k==='st'?fmt(v)+' steps':k==='bf'?trim(v)+'%':trim(v)+' '+NUMS[k].u;
 const logDay = () => UI.tab==='today'&&UI.date<=today()?UI.date:today(); // a number goes to the day on screen
 
 /* ---------- panels */
-const stepper = (k,u,st,to='form',def) => { const o=UI[to]||{}, id=to[0]+'-'+k, v=o[k]??def; return `<div class="stepper"><button data-step="${to}|${k}|${-st}" aria-label="Less">${ico('minus')}</button><label><input id="${id}" data-in="${to}|${k}" inputmode="decimal" autocomplete="off" value="${v==null?'':esc(typeof v==='number'?trim(v):v)}" placeholder="${NUMS[k]&&k!=='st'?trim(NUMS[k].def()):0}" aria-label="${u}"><span>${u}</span></label><button data-step="${to}|${k}|${st}" aria-label="More">${ico('plus')}</button></div>`; };
+const stepper = (k,u,st,to='form',def) => { const o=UI[to]||{}, id=to[0]+'-'+k, v=o[k]??def; return `<div class="stepper"><button data-step="${to}|${k}|${-st}" aria-label="Less">${ico('minus')}</button><label><input id="${id}" data-in="${to}|${k}" inputmode="decimal" autocomplete="off" value="${v==null?'':esc(typeof v==='number'?trim(v):v)}" placeholder="0" aria-label="${u}"><span>${u}</span></label><button data-step="${to}|${k}|${st}" aria-label="More">${ico('plus')}</button></div>`; };
+const where = (p,s) => `<div class="where">${pic(p)}<p>${s}</p></div>`;
+const dayOf = at => { const d=UI.form.d||at||logDay(); return d>today()?today():d; };
+const dayPick = (d,k) => `<div class="when"><label class="pill">${d===today()?'Today':d===addDays(today(),-1)?'Yesterday':dfmt(d,{weekday:'short',day:'numeric',month:'short'})}${ico('down')}<input type="date" data-in="form|d" data-live max="${today()}" value="${d}" aria-label="Day"></label>${day(d)[k]!=null?`<button class="pill" data-a="delnum|${k}">Remove</button>`:''}</div>`;
 const lead = t => `<p class="lead">${t}</p>`;
 const clear = h => `<section class="card clear">${h}</section>`, card = h => `<section class="card">${h}</section>`;
 const ings = items => `<div>${items.map(i=>`<div class="ing"><span><i>${FOODS[i.id].en}</i> <small>${FOODS[i.id].pl}</small></span><b>${qty(i.id,i.g)}</b></div>`).join('')}</div>`;
@@ -412,22 +461,24 @@ const READ = { // everything there is to read, away from the daily pages
   sources:['The studies behind it',()=>clear(SOURCES.map(([a,b,u])=>`<a class="row" href="${u}" target="_blank" rel="noopener"><span class="row-b"><b>${a}</b><small>${b}</small></span><span class="row-r">${go}</span></a>`).join(''))]
 };
 const SHEETS = {
-  log(){ // one field for every number
-    const f=UI.form, g=guess(f.q), k=f.kind&&(!g.length||g.includes(f.kind))?f.kind:g[0], v=numOf(k,f.q), c=k&&NUMS[k], ok=c&&v!=null&&v>=c.min&&v<=c.max, d=logDay(), chip=q=>`<button data-k="${q}" aria-pressed="${q===k}" data-a="kind|${q}">${NUMS[q].n}</button>`;
-    return ['Add a number',`<div class="type"><input id="f-q" data-in="form|q" data-live inputmode="decimal" autocomplete="off" placeholder="${k?NUMS[k].n:'Type any number'}" aria-label="Number" value="${esc(f.q||'')}"></div>
-    <div class="chips">${(g.length?g:['w','sl','st','wa','rh']).map(chip).join('')}${g.length?'':'<button data-k="bp" data-a="sheet|bp">Blood pressure</button>'}</div>
-    <button class="btn" data-a="quick" ${ok?'':'disabled'}>${ok?'Save '+(k==='st'?'':NUMS[k].n.toLowerCase()+', ')+show(k,v):'Save'}${ok&&d!==today()?' for '+shortDate(d):''}</button><p class="foot" style="text-align:center">${c?c.s:'Forma works out what the number is.'}</p>`]; },
-  num([k]){ const c=NUMS[k], d=logDay(), old=day(d)[k]; if(UI.form[k]===undefined) UI.form[k]=old??c.def();
-    return [c.n,lead(c.s)+stepper(k,c.u,c.st)+`<button class="btn" data-a="savenum|${k}" style="margin-top:18px">Save${d===today()?'':' for '+shortDate(d)}</button>${old!=null?`<button class="btn soft" data-a="delnum|${k}">Remove this entry</button>`:''}`]; },
-  bp(){ if(UI.form.high) return [UI.form.high+' is very high',card(list(['Chest pain, trouble breathing, numbness, weakness, blurred sight or trouble speaking? Call 112 now.','None of these? Sit still for 5 minutes and measure again.','Still 180/110 or more? See a doctor today.']))+`<button class="btn" data-a="remeasure">Measure again</button>`];
-    const d=logDay(), b=day(d).bp||(bpNow()||{v:[118,72]}).v; if(UI.form.sys===undefined){UI.form.sys=b[0];UI.form.dia=b[1];}
-    return ['Blood pressure',lead('Sit for 5 minutes, feet flat, arm at heart height. Take two readings and enter the average.')+stepper('sys','upper, systolic',1)+'<div style="height:10px"></div>'+stepper('dia','lower, diastolic',1)+`<button class="btn" data-a="savebp" style="margin-top:18px">Save${d===today()?'':' for '+shortDate(d)}</button>`]; },
+  num([k,at]){ const f=UI.form, c=NUMS[k], d=dayOf(at), old=day(d)[k]; if(f[k]===undefined||f[k]===f.auto) f[k]=f.auto=old??(c.fresh?'':(lastOf(k)||{v:k==='w'?S.weight:''}).v);
+    return [c.n,where(c.p,c.s)+stepper(k,c.u,c.st)+dayPick(d,k)+`<div class="stick"><button class="btn" data-a="savenum|${k}">Save</button></div>`]; },
+  bp([at]){ if(UI.form.high) return [UI.form.high+' is very high',card(list(['Chest pain, trouble breathing, numbness, weakness, blurred sight or trouble speaking? Call 112 now.','None of these? Sit still for 5 minutes and measure again.','Still 180/110 or more? See a doctor today.']))+`<button class="btn" data-a="remeasure">Measure again</button>`];
+    const f=UI.form, d=dayOf(at), b=day(d).bp||['','']; if(!f.auto||f.sys===f.auto[0]&&f.dia===f.auto[1]) [f.sys,f.dia]=f.auto=b;
+    const F=(k,n,p)=>`<label><input id="f-${k}" data-in="form|${k}" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="${p}" value="${esc(f[k])}" aria-label="${n} number"><span>${n}</span></label>`;
+    return ['Blood pressure',where('press','Sit for 5 minutes, feet flat, arm at heart height. Take two readings and enter the average.')+`<div class="pair">${F('sys','upper',120)}<i>/</i>${F('dia','lower',70)}</div>`+dayPick(d,'bp')+`<div class="stick"><button class="btn" data-a="savebp">Save</button></div>`]; },
+  week([d]){ const c=DB['c-'+d]||{}, W=x=>avg7(q=>day(q).w,x), a=W(d), b=W(addDays(d,-7)), h=habits(addDays(d,-6),d), wa=day(d).wa, q=c.q||[], A=['Bad','OK','Good'];
+    return ['Week '+weekOf(S,d),lead(dates(addDays(d,-6),d))+`<h3 class="verdict left">${esc(c.t||'')}</h3><section class="card flush" style="margin-top:18px">${fact('Weight, 7-day average',a?a.v.toFixed(1)+' kg':'Not enough data')}${a&&b?fact('Change',plusMinus(a.v-b.v,1)+' kg'):''}${wa?fact('Waist',trim(wa)+' cm'):''}${fact('Workouts',h.ses+' of '+h.plan)}${fact('Meals ticked',Math.round(100*h.ate/(h.meals||1))+'%')}${fact('Steps a day',h.st?fmt(h.st):'Not logged')}${fact('Sleep a night',h.sl?h.sl.toFixed(1)+' hours':'Not logged')}</section>${q.length?`<h2>How you felt</h2><section class="card flush">${['Sleep','Energy in the gym','Mood and libido','Hunger under control'].map((n,i)=>fact(n,A[q[i]]||'')).join('')}</section>`:''}`]; },
   metric([k]){
-    if(k==='bf'){ const bf=fatNow(), wa=lastOf('wa'), nk=lastOf('nk'); return ['Body fat',`<div class="big">~${(bf||S.bf).toFixed(0)} <small>%</small></div><p class="say">${bf?'From your waist and neck. It can be 4 points off, so follow the trend.':'Your own estimate. Add waist and neck for a better one.'}</p>${clear(row('Waist',{r:wa?trim(wa.v)+' cm':'Add',a:'sheet|metric|wa'})+row('Neck',{r:nk?trim(nk.v)+' cm':'Add',a:'sheet|metric|nk'}))}<p class="foot">Photos every two weeks tell you more than any formula. Keep them in the Hidden album on your phone.</p>`]; }
-    if(k==='bp'){ const q=bpNow(), a=daysWith(x=>x.bp).reverse(); return ['Blood pressure',(q?`<div class="big">${q.v.join('/')}</div><p class="say">${tag(...bpClass(...q.v))} &nbsp;Average of ${many(q.n,'reading')}.</p>`:'')+card(list(['Good: under 120/70','Elevated: 120/70 to 134/84. Walk more, salt less, sleep more','High: 135/85 or more on average over a week. See a doctor','180/110 or more twice in a row: get help the same day']))+entries(a,d=>`<button class="field" data-a="edit|bp|${d}"><span>${dfmt(d,{weekday:'short',day:'numeric',month:'short'})}</span><b class="num">${day(d).bp.join('/')}</b></button>`)+`<div class="stick"><button class="btn" data-a="sheet|bp">Add</button></div>`]; }
-    const c=NUMS[k], a=series(k), l=a[a.length-1], avg=k==='st'?stepAvg():mean(k), G={st:`Your goal is ${fmt(goalSteps(today()))} a day. In a review of 57 studies, 7,000 steps a day went with a 47% lower risk of early death than 2,000.`,wa:`Aim for under ${Math.round(S.height*.47)} cm. ${c.s}`,sl:'Aim for 7.5 hours or more.',rh:'If it sits 7 or more above normal for a week, stop the diet and see a doctor.',nk:c.s,w:'One morning can be a kilo off, so only this average counts.'}[k];
+    const add=(a,t='Add')=>`<div class="stick"><button class="btn" data-a="${a}">${t}</button></div>`, list1=(a,f)=>entries(a.slice().reverse(),e=>`<button class="field" data-a="sheet|${k==='bp'?'bp':'num|'+k}|${e.d}"><span>${dfmt(e.d,{weekday:'short',day:'numeric',month:'short'})}</span><b class="num">${f(e.v)}</b></button>`);
+    if(k==='bp'){ const q=bpNow(), a=daysWith(x=>x.bp).map(d=>({d,v:day(d).bp})); return ['Blood pressure',(q?`<div class="big">${q.v.join('/')}</div><p class="say">${tag(...bpClass(...q.v))} &nbsp;Average of ${many(q.n,'reading')}.</p>`:'')+card(list(['Good: under 120/70','Elevated: 120/70 to 134/84. Walk more, salt less, sleep more','High: 135/85 or more on average over a week. See a doctor','180/110 or more twice in a row: get help the same day']))+list1(a,v=>v.join('/'))+add('sheet|bp')]; }
+    const c=NUMS[k], own=series(k), a=k==='bf'?fatSeries():own, l=a[a.length-1], avg=k==='st'?stepAvg():/^(w|sl|rh)$/.test(k)?mean(k):null, by=a.length>1&&!avg?a[a.length-1].v-a[0].v:null;
+    const M=phaseOf(S,today()).k==='cut'?'It can shrink a little while you lose fat. If your strength holds, your muscle is still there.':'Slow growth here with a steady waist is new muscle.';
+    const G={st:`Your goal is ${fmt(goalSteps(today()))} a day. In a review of 57 studies, 7,000 steps a day went with a 47% lower risk of early death than 2,000.`,wa:`Aim for under ${Math.round(S.height*.47)} cm.`,sl:'Aim for 7.5 hours or more.',rh:'If it sits 7 or more above normal for a week, stop the diet and see a doctor.',nk:'Used with your waist to estimate body fat.',w:'One morning can be a kilo off, so only this average counts.',
+      bf:own.length?'Different methods can be 4 points apart. Always use the same one.':l?'From your waist and neck. It can be 4 points off, so follow the trend.':'Your own estimate. Add waist and neck for a better one.',ch:M,ar:M,th:M}[k];
+    const val=k==='bf'?'~'+(l?l.v:S.bf).toFixed(0)+' <small>%</small>':l&&(k==='st'?fmt(avg||l.v)+' <small>a day</small>':(avg?avg.toFixed(1):trim(l.v))+` <small>${c.u}</small>`), say=(avg?'7-day average. ':by!=null?(plusMinus(by,1)==='0'?'No change':plusMinus(by,1)+' '+(k==='bf'?'points':c.u))+' since '+shortDate(a[0].d)+'. ':l?'Measured '+ago(l.d).toLowerCase().replace(/^(\d+ [a-z]{3})$/,'on $1')+'. ':'')+G;
     const chart=k==='st'?'<div class="chart" data-chart="st" style="height:150px"></div>':a.length>1?`<div class="chart" data-chart="${k==='w'?'w':'n|'+k}" style="height:170px"></div>`:'';
-    return [c.n,(l?`<div class="big">${k==='st'?fmt(avg||l.v):(avg&&k!=='wa'&&k!=='nk'?avg.toFixed(1):trim(l.v))} <small>${k==='st'?'a day':c.u}</small></div><p class="say">${avg&&k!=='wa'&&k!=='nk'?'7-day average. ':'Last entry, '+shortDate(l.d)+'. '}${G}</p>`:lead(G))+chart+entries(a.slice().reverse(),e=>`<button class="field" data-a="edit|${k}|${e.d}"><span>${dfmt(e.d,{weekday:'short',day:'numeric',month:'short'})}</span><b class="num">${k==='st'?fmt(e.v):trim(e.v)+' '+c.u}</b></button>`)+`<div class="stick"><button class="btn" data-a="sheet|num|${k}">Add</button></div>`]; },
+    return [c.n,(val?`<div class="big">${val}</div><p class="say">${say}</p>`:where(c.p,c.s))+chart+(k==='bf'&&!own.length?clear(['wa','nk'].map(q=>row(NUMS[q].n,{r:lastOf(q)?trim(lastOf(q).v)+' cm':'Add',a:lastOf(q)?'sheet|metric|'+q:'sheet|num|'+q})).join('')):'')+list1(own,v=>k==='st'?fmt(v):trim(v)+' '+c.u)+(k==='bf'?`<p class="foot">Photos every two weeks tell you more than any formula. Keep them in the Hidden album on your phone.</p>`:'')+add('sheet|num|'+k)]; },
   mode(){ const m=day(UI.date).mode||'normal'; return ['What kind of day is it?',clear([['normal','Full session, home-cooked meals','chickenRice'],['busy','25-minute session, shop lunch, quick dinner','grabLunch'],['travel','Hotel gym, restaurant plates','travelMain']].map(([k,s,p])=>row(MODE[k],{s,p,a:'mode|'+k,r:k===m?ico('check','ok'):'',plain:1})).join(''))]; },
   adjust(){ const d=clampDate(), x=day(d), m=modeOf(x), D4={full:'The whole session',express:'The main lifts, short rests',hotel:'Dumbbells and a bench',room:'A band and your body weight'};
     return ['Adjust this workout',clear(Object.entries(MODES).map(([k,n])=>row(k==='full'?'Full session':k==='express'?'Short on time':n,{s:`${D4[k]}, ${minutesFor(blocksFor(S,d,{...x,ses:{...x.ses,mode:k}}),k)} minutes`,a:'smode|'+k,r:k===m?ico('check','ok'):'',plain:1})).join(''))+
@@ -480,7 +531,7 @@ const SHEETS = {
       return ['Weekly check-in',`<div class="hero">${pic('review')}<p><b>${c?'Next one':'First one'}: ${longDate(nx)}</b></p></div>${c?`<section class="card flush">${fact('Last one, '+shortDate(l.slice(2)),esc(c.t))}</section>`:''}${lead('It takes 2 minutes. Weigh in at least 4 mornings a week and tick your meals, then the app decides if your calories should change.')}`]; }
     const q=stats(d), Q=[['q1','Sleep'],['q2','Energy in the gym'],['q3','Mood and libido'],['q4','Hunger under control']];
     if(f.res){ const r=f.res; return ['For next week',`<div class="hero">${pic('review')}</div><h3 class="verdict">${r.t}</h3><p class="lead" style="text-align:center">${r.d}</p><section class="card flush">${fact('Food',fmt(targetOf({...S,maint:S.maint+r.dm,...(r.brk?{breakFrom:addDays(d,1),breakTo:addDays(d,8)}:{})},addDays(d,1)).k)+' kcal on training days')}${fact('Protein','at least '+targetOf(S,addDays(d,1)).p+' g')}${fact('Steps',fmt(goalSteps(addDays(d,1)))+' a day')}</section><button class="btn" data-a="applycheck">${r.dm||r.brk?'Apply and save':'Save'}</button>`]; }
-    return ['Weekly check-in',lead('Week ending '+longDate(d)+'.')+`<section class="card flush">${fact('Weight, 7-day average',q.now?q.now.v.toFixed(1)+' kg':'Not enough data')}${fact('Change this week',q.rate==null?'Not enough data':(q.rate>0?'+':'')+q.rate.toFixed(2)+'%')}${fact('Meals logged',Math.round(q.adherence*100)+'%')}${fact('Steps a day',q.steps?fmt(q.steps):'Not logged')}${fact('Lifts that dropped',q.lifts)}</section><h2>How was your week?</h2>${Q.map(([k,n])=>`<p class="ask"${f.miss&&f[k]==null?' data-wrong="Choose one"':''}>${n}</p>${seg([['2','Good'],['1','OK'],['0','Bad']],f[k],'rate|'+k)}`).join('')}<h2>Waist<small>Skip it if you did not measure</small></h2>${stepper('wa','cm at the navel',.5)}<div class="stick"><button class="btn" data-a="runcheck">See what to change</button></div>`,1];
+    return ['Weekly check-in',lead('Week ending '+longDate(d)+'.')+`<section class="card flush">${fact('Weight, 7-day average',q.now?q.now.v.toFixed(1)+' kg':'Not enough data')}${fact('Change this week',q.rate==null?'Not enough data':(q.rate>0?'+':'')+q.rate.toFixed(2)+'%')}${fact('Meals logged',Math.round(q.adherence*100)+'%')}${fact('Steps a day',q.steps?fmt(q.steps):'Not logged')}${fact('Lifts that dropped',q.lifts)}</section><h2>How was your week?</h2>${Q.map(([k,n])=>`<p class="ask"${f.miss&&f[k]==null?' data-wrong="Choose one"':''}>${n}</p>${seg([['2','Good'],['1','OK'],['0','Bad']],f[k],'rate|'+k)}`).join('')}<h2>Waist<small>Skip it if you did not measure</small></h2>${stepper('wa','cm at the navel',.5,'form',day(d).wa)}<div class="stick"><button class="btn" data-a="runcheck">See what to change</button></div>`,1];
   },
   settings(){
     const F=(k,n,t,s='',x='')=>`<label class="field"><span>${n}${s?`<small>${s}</small>`:''}</span><input id="s-${k}" type="${t}" data-s="${k}" value="${esc(S[k])}" ${x}></label>`, dec='inputmode="decimal"';
@@ -536,7 +587,7 @@ function stats(d){
 
 /* ---------- charts */
 function drawCharts(root=document){ for(const el of $$('[data-chart]',root)){ const [k,a]=el.dataset.chart.split('|'); if(!el.clientWidth) continue;
-  if(k==='road') roadChart(el); if(k==='after') afterChart(el); if(k==='w') weightChart(el); if(k==='st') stepChart(el); if(k==='n'){ const p=series(a).slice(-60); lineChart(el,{dots:p,line:p,unit:NUMS[a].u,c:'ink',name:NUMS[a].n}); } if(k==='ex'){ const p=hist(a).reverse().map(h=>({d:h.d,v:best(h,a)})); lineChart(el,{dots:p,line:p,unit:'kg',c:'ink',name:'Estimate'}); } } }
+  if(k==='road') roadChart(el); if(k==='after') afterChart(el); if(k==='w') weightChart(el); if(k==='st') stepChart(el); if(k==='n'){ const p=(a==='bf'?fatSeries():series(a)).slice(-60); lineChart(el,{dots:p,line:p,unit:NUMS[a].u,c:'ink',name:NUMS[a].n}); } if(k==='ex'){ const p=hist(a).reverse().map(h=>({d:h.d,v:best(h,a)})); lineChart(el,{dots:p,line:p,unit:'kg',c:'ink',name:'Estimate'}); } } }
 function ticks(lo,hi){ const st=[.5,1,2,5,10,20,50].find(s=>(hi-lo)/s<=4)||100, out=[]; for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st) out.push(v); return out; }
 function lineChart(el,{dots=[],line=[],plan=[],unit,c,name,from,to}){
   const W=el.clientWidth, H=parseInt(el.style.height), m={t:14,r:42,b:24,l:6}, all=[...dots,...line,...plan]; if(!all.length) return;
@@ -561,9 +612,9 @@ function lineChart(el,{dots=[],line=[],plan=[],unit,c,name,from,to}){
 }
 function avgLine(){ const w=series('w'); return w.map(p=>{ const a=avg7(d=>day(d).w,p.d); return a?{d:p.d,v:a.v}:null; }).filter(Boolean); }
 function weightChart(el){
-  const n=UI.span, end=addDays(S.start,182), t=today()<S.start?S.start:today(), from=n>=182?S.start:addDays(t,-Math.round(n*.6))<S.start?S.start:addDays(t,-Math.round(n*.6)), to=n>=182?end:addDays(from,n)>end?end:addDays(from,n);
+  const n=today()>=S.start&&{7:14,28:45}[UI.span]||182, last=addDays(S.start,182), end=today()>last?today():last, t=today()<S.start?S.start:today(), from=n>=182?S.start:addDays(t,-Math.round(n*.6))<S.start?S.start:addDays(t,-Math.round(n*.6)), to=n>=182?end:addDays(from,n)>end?end:addDays(from,n);
   const plan=[]; for(let i=0;i<=diffDays(from,to);i++) plan.push({d:addDays(from,i),v:planWeight(S,addDays(from,i))});
-  const cut=a=>a.filter(p=>p.d>=addDays(from,-1)&&p.d<=to); lineChart(el,{dots:cut(series('w')),line:cut(avgLine()),plan,unit:'kg',c:'ink',name:'Weight',from,to});
+  const cut=a=>a.filter(p=>p.d>=(n>=182?addDays(from,-1):from)&&p.d<=to); lineChart(el,{dots:cut(series('w')),line:cut(avgLine()),plan,unit:'kg',c:'ink',name:'Weight',from,to});
 }
 function stepChart(el){
   const W=el.clientWidth, H=parseInt(el.style.height), m={t:14,r:51,b:24,l:6}, a=stepWeeks(), n=a.length, hi=Math.max(10000,...a.map(w=>Math.max(w.v||0,w.goal)))*1.02, cw=(W-m.l-m.r)/n, bw=Math.min(15,cw-5), q=Math.min(4,bw/2), base=H-m.b, X=i=>m.l+i*cw, Y=v=>m.t+(1-v/hi)*(base-m.t);
@@ -696,9 +747,9 @@ function tickRest(force){ // the rest timer takes the place of the log button, a
 /* ---------- actions */
 const flip = (o,k) => { o[k]=o[k]?0:1; };
 const notYet = (d=clampDate()) => d>today()&&(toast('You can tick this on '+longDate(d)),true);
-function goTo(t){ // progress is always about now, train and eat never show days before the plan
+function goTo(t){ // the profile is always about now, train and eat never show days before the plan
   if(UI.tab==='eat'&&t!=='eat') UI.date=today(); // a look at another week does not follow you
-  if(t==='progress'||(t==='today'&&today()<S.start)) UI.date=today(); else if(t!=='today') UI.date=clampDate();
+  if(t==='profile'||(t==='today'&&today()<S.start)) UI.date=today(); else if(t!=='today') UI.date=clampDate();
   UI.tab=t; UI.past=false; render(true);
 }
 const copy = async (t,ok) => { try{ await navigator.clipboard.writeText(t); toast(ok); return true; }catch(e){ return false; } };
@@ -711,7 +762,8 @@ const ACT = {
   date([d]){ UI.date=d; if(UI.tab!=='today') UI.date=clampDate(); UI.past=false; render(); },
   week([d]){ UI.date=d<S.start?S.start:d; UI.past=false; render(); },
   fold(){ UI.past=!UI.past; render(); },
-  sheet([n,...a]){ openSheet(n,...a); if(n==='log') $('#f-q').focus({preventScroll:true}); }, back:goBack, close:closeSheet,
+  sheet([n,...a]){ openSheet(n,...a); if(n==='num'||n==='bp') $('.sheet .body input').focus({preventScroll:true}); }, back:goBack, close:closeSheet, // ready to type
+  me([v]){ UI.me=v; closeSheet(); UI.past=false; if(UI.tab!=='profile') goTo('profile'); else { render(); $('#view').scrollTop=0; } },
   undo(){ const f=UI.undo; UI.undo=null; $('#toast').className=''; if(f){ f(); buzz(); } },
   prep([k]){ const p={...(S.prep||{})}; flip(p,k); setS({prep:p}); if(k==='moje') setS({checks:{...(S.checks||{}),moje:p.moje?today():null}}); buzz(); render(); },
   tick([k]){ const d=clampDate(); if(notYet()) return; const back=snap('d-'+d); setDay(d,x=>{ x.tk=x.tk||{}; flip(x.tk,k); }); buzz(); refresh(); if(d===today()&&!UI.sheet&&day(d).tk[k]) toast('Done',back); },
@@ -720,8 +772,6 @@ const ACT = {
   ate([s,d=clampDate()]){ if(notYet(d)) return; const back=snap('d-'+d), inMeal=UI.sheet&&UI.sheet.name==='meal'; let on; setDay(d,x=>{ x.m=x.m||{}; flip(x.m,s); on=x.m[s]; if(WITH[s]){ x.tk=x.tk||{}; x.tk[WITH[s]]=on; } }); buzz(); if(inMeal) saved(); else refresh(); if(on&&d===today()&&!UI.sheet) toast(SLOTS[s]+' done',back); },
   catchup(){ const d=UI.date, m=clockNow(), back=snap('d-'+d), L=timeline(d).filter(q=>!q.done&&byTap(q)&&(d<today()||q.t<m-75)); setDay(d,x=>L.forEach(q=>settle(x,q))); buzz(); render(); toast(many(L.length,'thing')+' ticked',back); },
   weigh(){ const v=num(UI.now.w??NUMS.w.def()), c=NUMS.w; if(v==null||v<c.min||v>c.max)return wrong($('#n-w'),limits(c)); const back=snap('d-'+today()); setDay(today(),x=>{ x.w=v; }); UI.now={}; buzz(); if(document.activeElement) document.activeElement.blur(); render(); toast(said('w',v),back); },
-  kind([k]){ UI.form.kind=k; redrawSheet(); $('#f-q').focus({preventScroll:true}); },
-  quick(){ const f=UI.form, g=guess(f.q), k=f.kind&&g.includes(f.kind)?f.kind:g[0], v=numOf(k,f.q), d=logDay(); if(!k||v==null) return; const back=snap('d-'+d); setDay(d,x=>{ x[k]=v; }); UI.now={}; buzz(); closeSheet(); render(); toast(said(k,v),back); },
   setmeal([s,id,d=clampDate()]){ setDay(d,x=>{ x.sw=x.sw||{}; x.sw[s]=id; }); buzz(); goBack(); render(); },
   mode([m]){ setDay(UI.date,x=>{ x.mode=m; if(x.ses&&!x.ses.log) x.ses.mode=null; }); buzz(); closeSheet(); render(); },
   smode([m]){ setDay(clampDate(),x=>{ x.ses=x.ses||{}; x.ses.mode=m; }); buzz(); closeSheet(); render(); },
@@ -737,10 +787,9 @@ const ACT = {
     const t=part(true)+'\n\nSprawdź w domu:\n'+part(false); if(!await copy(t,'List copied in Polish')){ openSheet('backup','Your list'); UI.form={out:t}; redrawSheet(); }
   },
   span([n]){ UI.span=+n; render(); },
-  savenum([k]){ const v=numOf(k,UI.form[k]), c=NUMS[k], d=logDay(); if(v==null||v<c.min||v>c.max)return wrong($('#f-'+k),limits(c)); const back=snap('d-'+d); setDay(d,x=>{ x[k]=v; }); UI.now={}; buzz(); saved(); toast(said(k,v),back); },
-  delnum([k]){ const d=logDay(), back=snap('d-'+d); setDay(d,x=>{ x[k]=null; }); UI.now={}; saved(); toast('Entry removed',back); },
-  edit([k,d]){ UI.date=d; if(UI.tab!=='today'){ UI.tab='today'; render(true); } openSheet(k==='bp'?'bp':'num',k); },
-  savebp(){ const a=num(UI.form.sys), b=num(UI.form.dia), d=logDay(); if(!(a>70&&a<260&&b>35&&b<160&&a>b))return wrong($('#f-sys'),'Check both numbers'); const back=snap('d-'+d); setDay(d,x=>{ x.bp=[a,b]; }); buzz(); if(a>=180||b>=110){ UI.form={high:a+'/'+b}; render(); drawSheet('push'); } else { saved(); toast(a+'/'+b+' saved',back); } },
+  savenum([k]){ const v=numOf(k,UI.form[k]), c=NUMS[k], d=dayOf(UI.sheet.args[1]); if(v==null||v<c.min||v>c.max)return wrong($('#f-'+k),limits(c)); const back=snap('d-'+d); setDay(d,x=>{ x[k]=v; }); UI.now={}; buzz(); saved(); toast(said(k,v),back); },
+  delnum([k]){ const d=dayOf(UI.sheet.args[k==='bp'?0:1]), back=snap('d-'+d); setDay(d,x=>{ x[k]=null; }); UI.now={}; saved(); toast('Entry removed',back); },
+  savebp(){ const a=num(UI.form.sys), b=num(UI.form.dia), d=dayOf(UI.sheet.args[0]); if(!(a>70&&a<260)) return wrong($('#f-sys'),'From 71 to 259'); if(!(b>35&&b<160&&a>b)) return wrong($('#f-dia'),b>=a?'Must be lower':'From 36 to 159'); const back=snap('d-'+d); setDay(d,x=>{ x.bp=[a,b]; }); buzz(); if(a>=180||b>=110){ UI.form={high:a+'/'+b}; render(); drawSheet('push'); } else { saved(); toast(a+'/'+b+' saved',back); } },
   remeasure(){ UI.form={}; drawSheet('pop'); },
   savelabs(){ const v={}; for(const b of BLOOD){ const n=num(UI.form['lab_'+b.id]??''); if(n!=null) v[b.id]=n; } const d=UI.form.date; if(!d) return wrong($('#f-date'),'Choose the date'); if(!Object.keys(v).length) return wrong($('#f-lab_'+BLOOD[0].id),'Enter at least one result'); store.put('labs-'+d,{v:{...((DB['labs-'+d]||{}).v||{}),...v}}); saved(); toast('Results saved'); },
   chk([k]){ const c={...(S.checks||{})}, r=CHECKS.find(q=>q.id===k); c[k]=checked(r)?null:today(); setS({checks:c}); buzz(); refresh(); },
@@ -772,11 +821,14 @@ const ACT = {
 };
 let swiped=0; // a swipe on the week is not a tap on a day
 document.addEventListener('click',e=>{ if(Date.now()-swiped<350) return; const t=e.target.closest('[data-a]'); if(!t||!t.dataset.a) return; const [f,...a]=t.dataset.a.split('|'); if(ACT[f]) ACT[f](a,t); });
-document.addEventListener('input',e=>{ const t=e.target, q=t.dataset.in; right(t); if(!q) return; const [to,k]=q.split('|'); (UI[to]=UI[to]||{})[k]=t.value; if('live' in t.dataset) redrawSheet(); });
+document.addEventListener('input',e=>{ const t=e.target, q=t.dataset.in; right(t); if(!q) return; const [to,k]=q.split('|'); (UI[to]=UI[to]||{})[k]=t.value; if('live' in t.dataset) redrawSheet(); if(t.id==='f-sys'&&/^\d{3}$/.test(t.value)) $('#f-dia').focus({preventScroll:true}); }); // three digits: on to the lower number
 // a tap on a button keeps the keyboard open until the button has done its work. Otherwise iOS closes the keyboard first and the button slides away from the finger
 document.addEventListener('mousedown',e=>{ const f=document.activeElement; if(f&&f.matches('input')&&f.closest('#player,.now,.sheet')&&e.target.closest('button')) e.preventDefault(); });
-document.addEventListener('focusin',e=>{ const t=e.target, v=t.value; if(t.matches('.stepper input')) setTimeout(()=>{ if(t.value===v) t.select(); },30); });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&UI.sheet) goBack(); if(e.key==='Enter'){ if(e.target.matches('.stepper input')) e.target.blur(); if(e.target.id==='f-q') ACT.quick(); } });
+// a tap on the number in a small panel: iOS would push the whole page up to show it, although the panel already moves above the keyboard
+const softFocus = e => { const l=UI.sheet&&/^(num|bp)$/.test(UI.sheet.name)&&e.target.closest('.sheet .stepper label,.sheet .pair label'), i=l&&$('input',l); if(i&&i!==document.activeElement){ e.preventDefault(); i.focus({preventScroll:true}); } };
+document.addEventListener('mousedown',softFocus); document.addEventListener('click',softFocus);
+document.addEventListener('focusin',e=>{ const t=e.target, v=t.value; if(t.matches('.stepper input,.pair input')) setTimeout(()=>{ if(t.value===v) t.select(); },30); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&UI.sheet) goBack(); if(e.key==='Enter'&&e.target.matches('.stepper input,.pair input')){ const b=$('.sheet .stick [data-a^=save]'); if(b) b.click(); else e.target.blur(); } });
 document.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.s; if(!k) return; let v=e.target.value; if(['weight','height','bf','maint'].includes(k)){ v=num(v); const R={weight:[40,140],height:[140,210],bf:[4,40],maint:[1500,4500]}[k]; if(v==null||v<R[0]||v>R[1]){ wrong(e.target,'Use a number from '+R[0]+' to '+R[1],1); e.target.value=S[k]; return; } } if(!v) return; if(k==='start'&&dow(v)!==0){ v=addDays(v,-dow(v)); toast('Moved to Monday '+shortDate(v)); e.target.value=v; } setS({[k]:v}); render(); });
 document.addEventListener('change',async e=>{ if(e.target.id!=='f-file') return; const f=e.target.files[0]; if(!f) return; try{ UI.form.paste=await f.text(); }catch(x){ UI.form.paste=''; } e.target.value=''; ACT.restore(); });
 // steppers: tap once, or hold to repeat
@@ -821,18 +873,19 @@ const HELLO = {
 };
 
 /* ---------- the frame */
-const TABS = [['today','Today'],['train','Train'],['eat','Eat'],['progress','Progress']];
+const TABS = [['today','Today'],['train','Train'],['eat','Eat'],['profile','Profile']];
+const PARTS = {eat:['menu','shop','cook'],profile:['size','report','plan']}, part = () => UI.tab==='eat'?UI.eat:UI.tab==='profile'?UI.me:'';
 function render(top){
   const v=$('#view'), ok=hasBody(S), T=$('#tabs'); T.hidden=$('#bar').hidden=!ok;
   if(!ok){ const k=hello()+store.hint; if(top||v.dataset.hello!==k){ v.dataset.hello=k; delete v.dataset.tab; v.innerHTML=`<div class="page enter">${HELLO[hello()]()}</div>`; v.scrollTop=0; onScroll(); } return; }
   delete v.dataset.hello; const h=VIEWS[UI.tab]();
   if(top||v.dataset.tab!==UI.tab){ v.dataset.tab=UI.tab; v.innerHTML=`<div class="page enter">${h}</div>`; v.scrollTop=0; T.classList.remove('mini'); }
-  else { const p=$('.page',v), [d,e]=v.dataset.at.split('|'), L=['menu','shop','cook'], mon=x=>addDays(x,-dow(x)), list=UI.tab==='eat'?L.indexOf(UI.eat)-L.indexOf(e):0, dir=list||(UI.date>d?1:UI.date<d?-1:0);
-    put(p,h,dir); if(dir) sideways(p,Math.sign(dir),list?'h1':'.head,h1,.under,.cols,.week',mon(d)!==mon(UI.date)&&$('.week',p)); }
-  v.dataset.at=UI.date+'|'+UI.eat;
-  put(T,`<div class="dock">${TABS.map(([k,n])=>`<button data-a="tab|${k}" ${k===UI.tab?'aria-current="page"':''}>${k==='today'?ico(k).replace('></text>',`>${new Date().getDate()}</text>`):ico(k)}<span>${n}</span></button>`).join('')}</div><button class="plus" data-a="sheet|log" aria-label="Add a number">${ico('plus')}</button>`); T.style.setProperty('--n',TABS.findIndex(t=>t[0]===UI.tab));
+  else { const p=$('.page',v), [d,e]=v.dataset.at.split('|'), L=PARTS[UI.tab], mon=x=>addDays(x,-dow(x)), list=L?L.indexOf(part())-L.indexOf(e):0, dir=list||(UI.date>d?1:UI.date<d?-1:0);
+    put(p,h,dir); if(dir) sideways(p,Math.sign(dir),list?'h1,.head,.top':'.head,h1,.under,.cols,.week',mon(d)!==mon(UI.date)&&$('.week',p)); }
+  v.dataset.at=UI.date+'|'+part();
+  put(T,`<div class="dock">${TABS.map(([k,n])=>`<button data-a="tab|${k}" ${k===UI.tab?'aria-current="page"':''}>${k==='today'?ico(k).replace('></text>',`>${new Date().getDate()}</text>`):ico(k)}<span>${n}</span></button>`).join('')}</div>`); T.style.setProperty('--n',TABS.findIndex(t=>t[0]===UI.tab));
   $('#bar span').textContent=($('h1 [aria-pressed=true]',v)||$('h1',v)).textContent; onScroll(); drawCharts(v);
-  try{ sessionStorage.setItem('forma-ui',JSON.stringify({tab:UI.tab,eat:UI.eat})); }catch(e){}
+  try{ sessionStorage.setItem('forma-ui',JSON.stringify({tab:UI.tab,eat:UI.eat,me:UI.me})); }catch(e){}
 }
 const softRender = () => { if(!PL()) render(); };
 let lastY=0; const onScroll = () => { const v=$('#view'), y=Math.max(0,Math.min(v.scrollTop,v.scrollHeight-v.clientHeight)); v.classList.toggle('scrolled',y>44); if(Math.abs(y-lastY)>6||y<30){ $('#tabs').classList.toggle('mini',y>lastY&&y>90); lastY=y; } }; // the bar gets small while you read
@@ -844,13 +897,13 @@ setInterval(()=>{ if(!document.hidden) wakeUp(); },30000); // the page keeps up 
 
 function boot(st){
   store.load(); let u={}; try{ u=JSON.parse(sessionStorage.getItem('forma-ui'))||{}; }catch(e){}
-  if(st&&st.tab) u={tab:st.tab,eat:st.eat,date:st.date||UI.date}; if(!VIEWS[u.tab]) delete u.tab; if(!['menu','shop','cook'].includes(u.eat)) delete u.eat; Object.assign(UI,u);
+  if(st&&st.tab) u={tab:st.tab,eat:st.eat,me:st.me,date:st.date||UI.date}; if(!VIEWS[u.tab]) delete u.tab; if(!PARTS.eat.includes(u.eat)) delete u.eat; if(!PARTS.profile.includes(u.me)) delete u.me; Object.assign(UI,u);
   render(true); if(st&&st.pl){ const d=st.pl.d; if(st.pl.demo||day(d).ses){ UI.pl={...st.pl,k:''}; UI.pf=st.pf||{}; drawPlayer(true); awake(); clearInterval(tickT); tickT=setInterval(tickRest,250); } }
   else if(st&&st.sheet&&SHEETS[st.sheet.name]){ UI.sheet=st.sheet; UI.form=st.form||{}; drawSheet('up'); }
   store.connect().catch(()=>{});
 }
 const hot = window.claude&&claude.hot;
-if(hot&&hot.snapshot) hot.snapshot(()=>({tab:UI.tab,eat:UI.eat,date:UI.date,sheet:UI.sheet&&{name:UI.sheet.name,args:UI.sheet.args},form:UI.form,pl:UI.pl,pf:UI.pf}));
+if(hot&&hot.snapshot) hot.snapshot(()=>({tab:UI.tab,eat:UI.eat,me:UI.me,date:UI.date,sheet:UI.sheet&&{name:UI.sheet.name,args:UI.sheet.args},form:UI.form,pl:UI.pl,pf:UI.pf}));
 if(hot&&hot.ready) hot.ready(boot); else boot(hot&&hot.data);
 
 // offline support when Forma runs on its own web address
