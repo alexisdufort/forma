@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your Forma alerts</title>
+<!-- Opened in Safari when the calendar does not open inside the app. It stands on its own, because Safari may still hold an old copy of Forma.
+     The times arrive in the part of the address after #, which never leaves the phone -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:#f1f1f4;--card:#fff;--ink:#1d1d1f;--ink2:#6a6a70;--line:#e7e7eb;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#f5f5f7;--ink2:#a1a1a8;--line:#2f2f33;--on:#000}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,sans-serif;letter-spacing:-.011em;-webkit-font-smoothing:antialiased;padding:9vh 16px 40px}
+main{max-width:520px;margin:0 auto}
+img{display:block;width:84px;height:84px;border-radius:20px;margin:0 auto 20px}
+h1{font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.025em;text-align:center;margin:0}
+p{color:var(--ink2);text-align:center;margin:10px auto 26px;max-width:330px;text-wrap:balance}
+ul{list-style:none;margin:0 0 14px;padding:4px 18px;background:var(--card);border-radius:28px}
+li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0}
+li b{font-weight:500}li small{display:block;font-size:14px;line-height:1.35;font-weight:400;color:var(--ink2)}
+li+li{border-top:.5px solid var(--line)}
+li span{color:var(--ink2);font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
+button{width:100%;min-height:62px;border:0;border-radius:31px;background:var(--ink);color:var(--on);font:600 19px/1.2 -apple-system,system-ui,sans-serif;letter-spacing:-.011em}
+</style>
+</head>
+<body>
+<main id="m"><p>Open this page from Forma: Skin &amp; Grooming, Settings, Reminders.</p></main>
+<script>
+(()=>{
+  const m=/^#cal=([\w-]+)$/.exec(location.hash); if(!m) return; let o; try{ o=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))))); }catch(e){ return; }
+  const two=n=>String(n).padStart(2,'0'), hm=t=>two(Math.floor(t/60))+':'+two(t%60), safe=s=>String(s).replace(/([\\;,])/g,'\\$1').replace(/[\r\n]+/g,' ');
+  const L=(Array.isArray(o&&o.L)?o.L:[]).filter(e=>e&&/^\d{4}-\d\d-\d\d$/.test(e.d)&&/^[A-Z0-9=;,]+$/.test(e.rule)&&/^[\w-]+$/.test(e.id)&&Number.isInteger(e.t)&&e.t>=0&&e.t<1440); if(!L.length) return;
+  const D={MO:'Monday',TU:'Tuesday',WE:'Wednesday',TH:'Thursday',FR:'Friday',SA:'Saturday',SU:'Sunday'}, K=Object.keys(D);
+  const days=r=>{ const b=(/BYDAY=([\w,]+)/.exec(r)||[])[1]; if(!b) return 'Every day'; if(/MONTHLY/.test(r)) return 'First '+(D[b.slice(-2)]||'day')+' of the month'; const a=b.split(',').map(x=>K.indexOf(x)).filter(i=>i>=0).sort((p,q)=>p-q), n=i=>D[K[i]]; return a.length>2&&a[a.length-1]-a[0]===a.length-1?n(a[0])+' to '+n(a[a.length-1]):a.map(n).join(', '); };
+  const file=()=>{ const z=new Date().toISOString().replace(/[-:]|\.\d{3}/g,''); return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Forma//Care//EN','CALSCALE:GREGORIAN',...L.flatMap(e=>['BEGIN:VEVENT','UID:'+e.id+'@forma','SEQUENCE:'+(parseInt(o.seq,10)||1),'DTSTAMP:'+z,'LAST-MODIFIED:'+z,'DTSTART:'+e.d.replace(/-/g,'')+'T'+hm(e.t).replace(':','')+'00','DURATION:PT'+(parseInt(e.min,10)||5)+'M','RRULE:'+e.rule,'SUMMARY:'+safe(e.n),'DESCRIPTION:Open Forma to tick it off.','TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:PT0S','DESCRIPTION:'+safe(e.n),'END:VALARM','END:VEVENT']),'END:VCALENDAR',''].join('\r\n'); };
+  const main=document.getElementById('m'), add=(t,x,p=main)=>{ const e=document.createElement(t); if(x!=null) e.textContent=x; p.append(e); return e; }; main.textContent='';
+  add('img').src='icon-192.png'; add('h1','Your Forma alerts'); add('p',L.length>1?'Tap the button, then "Add All". After that you can close this page.':'Tap the button, then "Add to Calendar" or "Update Event". After that you can close this page.');
+  const ul=add('ul'); for(const e of L){ const li=add('li',null,ul), b=add('b',e.n,li); add('small',days(e.rule),b); add('span',hm(e.t),li); }
+  add('button','Open my calendar').onclick=()=>{ location.href=URL.createObjectURL(new Blob([file()],{type:'text/calendar'})); };
+})();
+</script>
+</body>
+</html>

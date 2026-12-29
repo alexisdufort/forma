@@ -19,7 +19,7 @@ const DAYS = ['M','T','W','T','F','S','S'];
    While u and b differ, a change is still waiting to be sent. */
 const LS='forma:', DB={};
 let S;
-const loadS = () => { S={...DEFAULTS,...(DB.settings||{})}; };
+const loadS = () => { S={...DEFAULTS,...(DB.settings||{})}; careLoad(DB.care); };
 const stamp = () => Date.now()+Math.random(); // unique, even when two devices save in the same millisecond
 const isMap = o => !!o&&typeof o==='object'&&!Array.isArray(o);
 const blend = (a,b) => { if(!isMap(a)||!isMap(b)) return b; const o={...a}; for(const k in b) o[k]=k in a?blend(a[k],b[k]):b[k]; return o; }; // b wins, and nothing that only a has is lost
@@ -28,7 +28,7 @@ const store = {
   load(){ try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith(LS)) DB[k.slice(LS.length)]=JSON.parse(localStorage.getItem(k)); } }catch(e){} loadS(); if(window.claude&&claude.use) this.state='wait'; },
   keep(k){ try{ localStorage.setItem(LS+k,JSON.stringify(DB[k])); }catch(e){} },
   drop(k){ delete DB[k]; try{ localStorage.removeItem(LS+k); }catch(e){} },
-  put(k,v){ DB[k]={...clone(v),u:stamp(),b:(DB[k]||{}).b}; this.keep(k); if(k==='settings') loadS(); this.push(k); },
+  put(k,v){ DB[k]={...clone(v),u:stamp(),b:(DB[k]||{}).b}; this.keep(k); if(k==='settings'||k==='care') loadS(); this.push(k); },
   push(k){ this.dirty.add(k); this.later(600); },
   later(ms){ if(!this.col) return; clearTimeout(this.t); this.t=setTimeout(()=>this.pump(),ms); },
   async pump(){ // one write at a time
@@ -89,7 +89,7 @@ const setS = o => { const x={...(DB.settings||{}),...o}; delete x.u; store.put('
 const daysWith = f => Object.keys(DB).filter(k=>k.startsWith('d-')&&f(DB[k])).map(k=>k.slice(2)).sort();
 
 /* ---------- screen state */
-const UI = {tab:'today',date:today(),seen:today(),me:'size',span:28,past:false,sheet:null,stack:[],form:{},now:{},pl:null};
+const UI = {tab:'today',date:today(),seen:today(),me:'size',care:'today',span:28,past:false,sheet:null,stack:[],form:{},now:{},pl:null};
 const clampDate = () => UI.date<S.start?S.start:UI.date;
 const kindC = p => p.light?'rest':p.k==='cut'?'train':p.k==='build'?'food':'body'; // checked for colour-blind readers
 const goalSteps = d => S.stepGoal||STEP_GOAL(weekOf(S,d));
@@ -223,6 +223,7 @@ function timeline(d){ // k key, t time, p picture, n name, s line in the list, w
   const x=day(d), c=clock(S,d), f=dayFood(S,d,x), i=dow(d), tk=x.tk||{}, out=[], w=weekOf(S,d), sid=sessionOf(d,x), next=addDays(d,1);
   const add=(k,t,o,after=0)=>out.push({k,t,o:t+after,b:[],...o}), tick=k=>({done:!!tk[k],chk:'tick|'+k});
   add('w',c.wake,{p:'weigh',n:'Weigh in',s:x.w?trim(x.w)+' kg':'Before you eat or drink',done:!!x.w,open:'sheet|num|w',chk:'sheet|num|w'});
+  for(const {k,t,...o} of careLine(d,x)) add(k,t,o,k==='care-am'?-1:0); // skin care and grooming, once for each routine
   const blood=(d===S.start?bloodDays(S):tests()).find(b=>b.d===d);
   if(blood) add('blood',c.wake+10,{p:'blood',n:'Blood test',s:'Fasting, before 10:00',b:[['Done','tick|blood']],open:'sheet|blood',...tick('blood')});
   if(w===1||i===6) add('bp',c.wake+5,{p:'press',n:'Blood pressure',s:x.bp?x.bp.join('/'):'After 5 minutes sitting',b:[['Enter it','sheet|bp']],done:!!x.bp,open:'sheet|bp',chk:'sheet|bp'});
@@ -250,7 +251,7 @@ function nowCard(q,d,on){
   const [b]=q.b, also=b[1]!==q.chk&&/^tick/.test(q.chk);
   return `<section class="now ${soon?'is':''} ${q.go?'go':q.night?'night':''}" data-k="now-${q.k}"${q.open?` data-a="${q.open}"`:''}>${pic(q.p,WHOLE.has(q.p)?'whole':'')}<p class="lbl">${when}</p><h2>${q.n.replace('\u2011','-')}</h2><p>${q.slot?q.w||'':q.s}</p><div class="btns lean"><button class="btn" data-a="${b[1]}">${b[0]}</button>${also?`<button class="round" data-a="${q.chk}" aria-label="Done">${ico('check')}</button>`:''}</div></section>`;
 }
-const WHOLE = new Set(['overnightOats','wheyOat','grabPre','grabLunch','weigh','shop','review']); // these are not round, so they are shown whole
+const WHOLE = new Set(['overnightOats','wheyOat','grabPre','grabLunch','weigh','shop','review','amset','pmset','cream','serum','spf','cleanser','hand','balm','shampoo','deo','towel','bagc']); // these are not round, so they are shown whole
 function notes(d){ // one at a time, the most useful first
   const out=[], p=phaseOf(S,d), N=(...a)=>out.push(note(...a)), t=today(), m=clockNow(), k=clock(S,d).coffee;
   if(d===t&&d>=S.start&&m>k-90&&m<k) N('coffee','Last coffee by '+toHM(k),'Later ones cut into your sleep.');
@@ -323,6 +324,8 @@ const VIEWS = {
       tile('wide slim one','week','sheet|menu',nam('The whole week')+go));
   },
 
+  care(){ return CARE[UI.care](); },
+
   profile(){ return ME[UI.me](); }
 };
 /* ---------- my profile: every number has its own tile, its last value and its own button */
@@ -390,7 +393,7 @@ function habits(from,to){ // today only counts once it is done
     if(sid&&(d<t||ok)){ h.plan++; if(ok) h.ses++; } h.ate+=e; h.meals+=d<t?n.length:e; if(x.st) st.push(x.st); if(x.sl) sl.push(x.sl); }
   return {...h,st:avg(st),sl:avg(sl)};
 }
-const byTap = q => /^(tick|ate)/.test(q.chk); // things one tap can settle. A weigh-in needs a number, a workout has its log
+const byTap = q => /^(tick|ate|caredone)/.test(q.chk); // things one tap can settle. A weigh-in needs a number, a workout has its log
 const checked = c => { const at=(S.checks||{})[c.id]; return at&&(!c.rep||diffDays(at,today())<c.rep); };
 const nextCheck = () => { const t=today(); return t<S.start?addDays(S.start,6):addDays(t,dow(t)===6?(DB['c-'+t]?7:0):6-dow(t)); };
 
@@ -479,6 +482,7 @@ const READ = { // everything there is to read, away from the daily pages
   sources:['The studies behind it',()=>clear(SOURCES.map(([a,b,u])=>`<a class="row" href="${u}" target="_blank" rel="noopener"><span class="row-b"><b>${a}</b><small>${b}</small></span><span class="row-r">${go}</span></a>`).join(''))]
 };
 const SHEETS = {
+  ...CARE_SHEETS,
   num([k,at]){ const f=UI.form, c=NUMS[k], d=dayOf(at), old=day(d)[k]; if(f[k]===undefined||f[k]===f.auto) f[k]=f.auto=old??(c.fresh?'':(lastOf(k)||{v:k==='w'?S.weight:''}).v);
     const was=series(k).filter(p=>p.d<d).pop();
     return [c.n,(k==='w'?'':where(c.p,c.s))+stepper(k,c.u,c.st)+`<p class="lt">${was?`${ago(was.d)} ${show(k,was.v)}`:k==='w'?c.s:''}</p>${k==='w'&&avgLine().length>1?'<div class="chart mini low" data-chart="tw" style="height:120px"></div>':''}<div class="stick"><button class="btn" data-a="savenum|${k}">Save</button>${old!=null?`<button class="quiet" data-a="delnum|${k}">Remove this entry</button>`:''}</div>`,1,dayPick(d)]; },
@@ -583,10 +587,10 @@ const SHEETS = {
     const F=(k,n,t,s='',x='')=>`<label class="field"><span>${n}${s?`<small>${s}</small>`:''}</span><input id="s-${k}" type="${t}" data-s="${k}" value="${esc(S[k])}" ${x}></label>`, dec='inputmode="decimal"';
     return ['Settings',`<h2>Your day</h2><section class="card flush">${F('gym','Gym, Monday to Friday','time')}${F('gymSat','Gym, Saturday','time','Midday is better for your sleep')}${F('bed','Lights out','time')}${F('wake','Wake up','time')}</section>
     <h2>Your numbers</h2><section class="card flush">${F('start','Plan starts','date','Pick a Monday')}${F('weight','Starting weight, kg','text','',dec)}${F('height','Height, cm','text','',dec)}${F('bf','Body fat estimate, %','text','',dec)}${F('maint','Maintenance, kcal','text','The check-in adjusts this for you',dec)}</section>
-    <h2>Your data</h2>${lead({synced:'Saved on this device and in your private Claude space, so it follows you to other devices.',local:'Saved on this phone only. Back up once a month: if you delete the app or lose the phone, your entries go with it.'}[store.state]||'Saved on this device. Your Claude space cannot be reached right now. Forma will try again.')}<div class="btns"><button class="btn" data-a="export">Back up</button><button class="btn soft" data-a="sheet|restore">Restore</button></div>
+    <h2>Your data</h2>${lead({synced:'Saved on this device and in your private Claude space, so it follows you to other devices.',local:'Saved on this phone only. Back up once a month: if you delete the app or lose the phone, your entries go with it. Photos are not in the backup: export them from Skin & Grooming.'}[store.state]||'Saved on this device. Your Claude space cannot be reached right now. Forma will try again.')}<div class="btns"><button class="btn" data-a="export">Back up</button><button class="btn soft" data-a="sheet|restore">Restore</button></div>
     <button class="btn soft" style="color:var(--acc-t);margin-top:10px" data-a="sheet|wipe">Erase everything</button>`,1]; },
   restore(){ const C=!!window.claude; return ['Restore a backup',lead((C?'Paste the text of a backup.':'Choose the file you saved.')+' It replaces entries with the same date.')+(C?'':`<label class="btn pick">Choose the file<input type="file" id="f-file" accept=".json,application/json,text/plain" aria-label="Choose the backup file"></label><h2>Or paste its text</h2>`)+`<textarea id="f-paste" data-in="form|paste" aria-label="Backup text">${esc(UI.form.paste||'')}</textarea><button class="btn ${C?'':'soft'}" data-a="restore" style="margin-top:12px">${C?'Restore':'Restore the text'}</button>`]; },
-  wipe(){ return ['Erase everything?',lead('This removes every weigh-in, workout, result and setting. You cannot undo it. Back up first if you are not sure.')+`<button class="btn red" data-a="wipe">Erase all my data</button><button class="btn soft" data-a="close">Keep my data</button>`]; },
+  wipe(){ return ['Erase everything?',lead('This removes every weigh-in, workout, result, photo and setting. You cannot undo it. Back up first if you are not sure.')+`<button class="btn red" data-a="wipe">Erase all my data</button><button class="btn soft" data-a="close">Keep my data</button>`]; },
   keepsafe(){ return ['Keep a copy',lead('Your week is saved, but only on this phone. Save a copy to Files or mail it to yourself.')+`<button class="btn" data-a="export">Back up now</button><button class="btn soft" data-a="close">Later</button>`]; },
   backup([t]){ return [t||'Your backup',lead('Copy this text into Notes or a mail to yourself.')+`<textarea id="f-out" readonly aria-label="Backup text">${esc(UI.form.out||'')}</textarea><button class="btn" data-a="copyout" style="margin-top:12px">Copy</button>`]; },
   install(){ const C=!!window.claude, L=(n,a)=>`<h2>${n}</h2>${card(steps(a))}`;
@@ -613,7 +617,7 @@ function drawSheet(how){
   if(how==='up'||!old){ // the panel is drawn first and slides after that, so the movement never skips
     const go=()=>{ if(UI.sheet){ L.classList.add('open'); B.toggle('dim',!UI.sheet.full); } }; void s.offsetWidth; still()||document.hidden?go():requestAnimationFrame(()=>requestAnimationFrame(go)); s.focus({preventScroll:true}); }
   else if(how&&!full&&hOld!==s.offsetHeight&&!still()) s.animate([{height:hOld+'px'},{height:s.offsetHeight+'px'}],{duration:340,easing:'cubic-bezier(.32,.72,0,1)'});
-  drawCharts(L);
+  drawCharts(L); loadPics(L);
 }
 const redrawSheet = () => { if(UI.sheet) drawSheet(); };
 function goBack(){ const p=UI.stack.pop(); if(!p) return closeSheet(); UI.sheet=p; UI.form=p.form||{}; drawSheet('pop'); }
@@ -637,7 +641,7 @@ function stats(d){
 
 /* ---------- charts */
 function drawCharts(root=document){ for(const el of $$('[data-chart]',root)){ const [k,a]=el.dataset.chart.split('|'); if(!el.clientWidth) continue;
-  if(k==='tw'||k==='tp') tileChart(el,k==='tp'); if(k==='road') roadChart(el); if(k==='after') afterChart(el); if(k==='w') weightChart(el); if(k==='st') stepChart(el); if(k==='n'){ const p=(a==='bf'?fatSeries():series(a)).slice(-60); lineChart(el,{dots:p,line:p,unit:NUMS[a].u,c:'ink',name:NUMS[a].n}); } if(k==='ex'){ const p=hist(a).reverse().map(h=>({d:h.d,v:best(h,a)})); lineChart(el,{dots:p,line:p,unit:'kg',c:'ink',name:'Estimate'}); } } }
+  if(k==='cs') skinChart(el,a); if(k==='tw'||k==='tp') tileChart(el,k==='tp'); if(k==='road') roadChart(el); if(k==='after') afterChart(el); if(k==='w') weightChart(el); if(k==='st') stepChart(el); if(k==='n'){ const p=(a==='bf'?fatSeries():series(a)).slice(-60); lineChart(el,{dots:p,line:p,unit:NUMS[a].u,c:'ink',name:NUMS[a].n}); } if(k==='ex'){ const p=hist(a).reverse().map(h=>({d:h.d,v:best(h,a)})); lineChart(el,{dots:p,line:p,unit:'kg',c:'ink',name:'Estimate'}); } } }
 function ticks(lo,hi){ const st=[.5,1,2,5,10,20,50].find(s=>(hi-lo)/s<=4)||100, out=[]; for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st) out.push(v); return out; }
 function lineChart(el,{dots=[],line=[],plan=[],unit,c,name,from,to}){
   const W=el.clientWidth, H=parseInt(el.style.height), m={t:14,r:42,b:24,l:6}, all=[...dots,...line,...plan]; if(!all.length) return;
@@ -765,7 +769,7 @@ function drawPlayer(enter){
     body=`<div class="p-body" data-k="end"><div class="win">${pic(G.g)}<h3>${G.n} done</h3><p class="p-sub">${light?'A light one, on purpose.':pr.length?many(pr.length,'new best')+'.':'Work done. Now recover.'}</p></div>
     <div class="g3 trio">${T(sets.length,sets.length===1?'set':'sets')}${T(Math.max(1,Math.round(((ses.t1||Date.now())-ses.t0)/6e4)),'min')}${T(fmt(kg),'kg lifted')}</div>
     ${pr.length?`<section class="card flush">${pr.map(e=>`<div class="field"><span>${EX[e].n}</span>${tag('New best','good')}</div>`).join('')}</section>`:''}
-    ${note('sleep','Cool down','Walk easily for 4 minutes and breathe slowly. Dinner within 45 minutes, lights low.')}</div>`;
+    ${note('sleep','Cool down','Walk easily for 4 minutes and breathe slowly. Dinner within 45 minutes, lights low.')}${pl.demo?'':afterNote(d)}</div>`;
     foot=`<div class="p-foot"><button class="btn" data-a="hideplay">Close</button>${q.some(z=>(log[z.ex]||[]).length<=z.r)?'<button class="btn soft" data-a="reopen">Add more sets</button>':''}</div>`;
   } else {
     const id=pl.ed?pl.ed.ex:s.ex, e=EX[id], bl=b.find(bk=>bk.some(z=>z.ex===id))||[], me=bl.find(z=>z.ex===id)||{sets:0}, other=bl.find(z=>z.ex!==id), done=log[id]||[], h=hist(id).filter(z=>z.d<d), n=nextLoad(id,h,me.sets,light), last=done[done.length-1], f=last&&last[0]&&!h.length&&!pl.ed?fit(e,last):null, eff=effortOf(phaseOf(S,d),e.iso);
@@ -794,7 +798,7 @@ function logSet(){
   }
   drawPlayer(); $('.p-body').scrollTo({top:0,behavior:'smooth'});
 }
-function finish(){ const pl=PL(); setDay(pl.d,x=>{ x.ses.done=1; x.ses.t1=x.ses.t1||Date.now(); }); pl.end=true; pl.rest=null; pl.ed=null; $('#toast').className=''; drawPlayer(); $('.p-body').scrollTop=0; }
+function finish(){ const pl=PL(), first=!day(pl.d).ses.done; setDay(pl.d,x=>{ x.ses.done=1; x.ses.t1=x.ses.t1||Date.now(); }); if(first&&!pl.demo) careAfter(pl.d); pl.end=true; pl.rest=null; pl.ed=null; $('#toast').className=''; drawPlayer(); $('.p-body').scrollTop=0; }
 function beep(){ try{ for(const t of [0,.18,.36]){ const o=audio.createOscillator(), g=audio.createGain(), at=audio.currentTime+t; o.frequency.value=t>.3?1175:880; g.gain.setValueAtTime(.0001,at); g.gain.exponentialRampToValueAtTime(.22,at+.02); g.gain.exponentialRampToValueAtTime(.0001,at+.15); o.connect(g).connect(audio.destination); o.start(at); o.stop(at+.16); } }catch(e){} try{ navigator.vibrate&&navigator.vibrate([120,70,120]); }catch(e){} }
 /* The rest fills the screen: green climbs from the bottom, and when it is full it is time to go. The arrow makes it a small bar, for a look at the sets */
 const nextUp = r => r.ex===r.from?'set '+r.n+(EX[r.ex].kg===0||UI.pf.kg==null?'':', '+trim(num(UI.pf.kg)||0)+' kg'):EX[r.ex].n;
@@ -815,23 +819,24 @@ const flip = (o,k) => { o[k]=o[k]?0:1; };
 const notYet = (d=clampDate()) => d>today()&&(toast('You can tick this on '+longDate(d)),true);
 function goTo(t,part){ // the profile is always about now, train and eat never show days before the plan
   if(UI.tab==='eat'&&t!=='eat') UI.date=today(); // a look at another week does not follow you
-  if(t==='profile'||(t==='today'&&today()<S.start)) UI.date=today(); else if(t!=='today') UI.date=clampDate();
-  UI.tab=t; UI.past=false; if(t==='profile') UI.me=part||'size'; render(true);
+  if(t==='profile'||t==='care'||(t==='today'&&today()<S.start)) UI.date=today(); else if(t!=='today') UI.date=clampDate();
+  UI.tab=t; UI.past=false; if(t==='profile') UI.me=part||'size'; if(t==='care'){ UI.care=part||'today'; bye(); } render(true);
 }
 const copy = async (t,ok) => { try{ await navigator.clipboard.writeText(t); toast(ok); return true; }catch(e){ return false; } };
 const refresh = () => { render(); redrawSheet(); };
 const saved = () => { if(UI.stack.length) goBack(); else closeSheet(); render(); }; // after saving, back to where you were
-const settle = (x,q) => { const [f,k]=q.chk.split('|'); if(f==='ate'){ x.m=x.m||{}; x.m[k]=1; if(WITH[k]){ x.tk=x.tk||{}; x.tk[WITH[k]]=1; } } else { x.tk=x.tk||{}; x.tk[k]=1; } };
+const settle = (x,q) => { const [f,k,d]=q.chk.split('|'); if(f==='caredone') careSettle(x,k,d); else if(f==='ate'){ x.m=x.m||{}; x.m[k]=1; if(WITH[k]){ x.tk=x.tk||{}; x.tk[WITH[k]]=1; } } else { x.tk=x.tk||{}; x.tk[k]=1; } };
 const said = (k,v) => { if(k!=='w') return NUMS[k].n+' saved: '+show(k,v); const a=mean('w'); return trim(v)+' kg saved'+(a?'. Your average is '+a.toFixed(1):''); };
 const ACT = {
-  tab([t]){ const same=t===UI.tab&&!(t==='profile'&&UI.me!=='size'); closeSheet(); if(same){ UI.date=today(); render(); $('#view').scrollTo({top:0,behavior:still()?'auto':'smooth'}); } else goTo(t); },
+  ...CARE_ACT,
+  tab([t]){ const same=t===UI.tab&&!(t==='profile'&&UI.me!=='size')&&!(t==='care'&&UI.care!=='today'); closeSheet(); if(same){ UI.date=today(); render(); $('#view').scrollTo({top:0,behavior:still()?'auto':'smooth'}); } else goTo(t); },
   date([d]){ UI.date=d; if(UI.tab!=='today') UI.date=clampDate(); UI.past=false; if(UI.sheet) closeSheet(); render(); },
   look([d]){ UI.form.look=d; redrawSheet(); },
   week([d]){ UI.date=d<S.start?S.start:d; UI.form.fold=0; refresh(); },
   fold(){ if(UI.sheet) UI.form.fold=!UI.form.fold; else UI.past=!UI.past; refresh(); },
   part([v]){ UI.form.part=v; redrawSheet(); }, dish([id]){ UI.form.dish=id; redrawSheet(); $('.sheet .body').scrollTop=0; },
   cookstep([k,id,i]){ const d=cookDate(S,k); if(notYet(d)) return; setDay(d,x=>{ const c=x.ck=x.ck||{}, n=c[id]||0; c[id]=+i<n?+i:+i+1; }); UI.form.dish=id; buzz(); redrawSheet(); }, // a tap further down ticks everything above it
-  sheet([n,...a]){ openSheet(n,...a); if(n==='num'||n==='bp'){ const i=$('.sheet .body input'); if(!i.value) i.focus({preventScroll:true}); } }, back:goBack, close:closeSheet, // ready to type
+  sheet([n,...a]){ openSheet(n,...a); if(n==='num'||n==='bp'){ const i=$('.sheet .body input'); if(!i.value) i.focus({preventScroll:true}); } pinFocus(); }, back:goBack, close:closeSheet, // ready to type
   me([v]){ UI.me=v; closeSheet(); UI.past=false; if(UI.tab!=='profile') goTo('profile',v); else { render(); $('#view').scrollTop=0; } },
   undo(){ const f=UI.undo; UI.undo=null; $('#toast').className=''; if(f){ f(); buzz(); } },
   prep([k]){ const p={...(S.prep||{})}; flip(p,k); setS({prep:p}); if(k==='moje') setS({checks:{...(S.checks||{}),moje:p.moje?today():null}}); buzz(); render(); },
@@ -845,7 +850,7 @@ const ACT = {
   mode([m]){ setDay(UI.date,x=>{ x.mode=m; if(x.ses&&!x.ses.log) x.ses.mode=null; }); buzz(); closeSheet(); render(); },
   smode([m]){ setDay(clampDate(),x=>{ x.ses=x.ses||{}; x.ses.mode=m; }); buzz(); closeSheet(); render(); },
   tired(){ setDay(clampDate(),x=>{ x.ses=x.ses||{}; flip(x.ses,'tired'); }); buzz(); refresh(); },
-  sesdone(){ const d=clampDate(); if(notYet()) return; const back=snap('d-'+d); setDay(d,x=>{ x.ses=x.ses||{}; if(x.ses.id===undefined) x.ses.id=sessionOf(d,day(d)); flip(x.ses,'done'); }); buzz(); render(); if(d===today()&&day(d).ses.done) toast('Workout done',back); },
+  sesdone(){ const d=clampDate(); if(notYet()) return; const back=snap('d-'+d); setDay(d,x=>{ x.ses=x.ses||{}; if(x.ses.id===undefined) x.ses.id=sessionOf(d,day(d)); flip(x.ses,'done'); }); buzz(); if(d===today()&&day(d).ses.done) careAfter(d); render(); if(d===today()&&day(d).ses.done) toast('Workout done',back); },
   setses([k]){ setDay(clampDate(),x=>{ x.ses={...x.ses,id:k||null,done:0,t1:null}; }); closeSheet(); render(); }, // sets already logged stay
   exswap([b,a]){ setS({exSwap:{...(S.exSwap||{}),[b]:a}}); closeSheet(); if(PL()){ PL().k=''; drawPlayer(); } else render(); toast('Now '+EX[a].n.toLowerCase()); },
   shopn([k]){ UI.sheet.args=[k]; UI.form.fold=0; redrawSheet(); },
@@ -881,11 +886,11 @@ const ACT = {
     try{ const f=new File([t],n,{type:'application/json'}); if(!window.claude&&navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f]}); setS({saved:today()}); if(UI.sheet&&UI.sheet.name==='keepsafe') closeSheet(); toast('Backed up'); return; } }catch(e){ if(e.name==='AbortError') return; }
     openSheet('backup'); UI.form={out:t}; redrawSheet(); },
   async copyout(){ if(await copy(UI.form.out||$('#f-out').value,'Copied')){ if(!UI.sheet.args.length) setS({saved:today()}); } else { $('#f-out').select(); toast('Press and hold to copy'); } },
-  restore(){ try{ const o=JSON.parse(UI.form.paste); let n=0; for(const k in o) if(/^(d-|c-|labs-|shop-)\d{4}-\d\d-\d\d$|^settings$/.test(k)&&o[k]&&typeof o[k]==='object'){ store.put(k,o[k]); n++; } if(!n) throw 0; closeSheet(); render(true); toast(n+' entries restored'); }catch(e){ toast('That is not a Forma backup'); } },
+  restore(){ try{ const o=JSON.parse(UI.form.paste); let n=0; for(const k in o) if(/^(d-|c-|labs-|shop-)\d{4}-\d\d-\d\d$|^settings$|^care(-items)?$/.test(k)&&o[k]&&typeof o[k]==='object'){ store.put(k,o[k]); n++; } if(!n) throw 0; closeSheet(); render(true); toast(n+' entries restored'); }catch(e){ toast('That is not a Forma backup'); } },
   here(){ UI.here=1; render(true); },
   setup(){ const o={}; for(const [k,n,,,lo,hi] of BODY){ const v=num($('#f-'+k).value); if(v==null||v<lo||v>hi){ wrong($('#f-'+k),'Use a number from '+lo+' to '+hi); return; } o[k]=v; }
     setS({...o,maint:maintOf(o.weight,o.bf)}); UI.form={}; UI.tab='today'; UI.date=today(); if(document.activeElement) document.activeElement.blur(); render(true); toast('Your plan is ready'); },
-  wipe(){ store.wipe(); UI.date=today(); closeSheet(); render(true); toast('Everything is erased'); }
+  wipe(){ store.wipe(); Pics.clear(); UI.date=today(); closeSheet(); render(true); toast('Everything is erased'); }
 };
 const ghost = i => { const g=i.previousElementSibling; if(g&&g.className==='gh'){ g.textContent=i.value||'0'; g.parentNode.style.setProperty('--n',wide(i.value)); } }; // the unit stands right behind the number
 let swiped=0; // a swipe on the week is not a tap on a day
@@ -929,7 +934,10 @@ document.addEventListener('touchstart',e=>{ const s=e.target.closest&&e.target.c
 document.addEventListener('touchmove',e=>{ if(!edge) return; const q=e.touches[0], dx=q.clientX-edge.x, dy=Math.abs(q.clientY-edge.y); if(!edge.on){ if(dy>14){ edge=null; return; } if(dx<8) return; edge.on=1; } if(e.cancelable) e.preventDefault(); edge.dx=Math.max(0,dx); edge.s.style.transition='none'; edge.s.style.transform=`translateX(${edge.dx}px)`; },{passive:false});
 for(const ev of ['touchend','touchcancel']) document.addEventListener(ev,()=>{ if(!edge) return; const {s,dx,t,on}=edge; edge=null; if(!on) return; s.style.transition=s.style.transform=''; if(dx>120||(dx>40&&dx/(Date.now()-t)>.5)) UI.stack.length?goBack():closeSheet(); });
 // the iPhone keyboard covers the bottom of the page, so lift the panel and the messages above it
-if(window.visualViewport){ const lift=()=>{ const v=visualViewport, k=Math.round(document.documentElement.clientHeight-v.height-v.offsetTop); document.documentElement.style.setProperty('--kb',(v.scale<1.05&&k>80?k:0)+'px'); }; visualViewport.addEventListener('resize',lift); visualViewport.addEventListener('scroll',lift); }
+if(window.visualViewport){ let kb=0, vt=0, watch=0; const D=document.documentElement; // --vt: how far iOS has pushed the page up by itself
+  const lift=()=>{ const v=visualViewport, k=Math.round(D.clientHeight-v.height-v.offsetTop), up=v.scale<1.05&&k>80, a=up?k:0, b=up?Math.max(0,Math.round(v.offsetTop)):0; if(a===kb&&b===vt) return; kb=a; vt=b; D.style.setProperty('--kb',a+'px'); D.style.setProperty('--vt',b+'px'); if(up) inView(); };
+  for(const n of ['resize','scroll']) visualViewport.addEventListener(n,lift);
+  document.addEventListener('focusin',()=>{ clearInterval(watch); let idle=0; watch=setInterval(()=>{ lift(); idle=document.activeElement&&document.activeElement.matches('input,textarea,select')?0:idle+1; if(idle>3) clearInterval(watch); },400); }); } // iOS does not always say when the keyboard has arrived, so look while a field is open
 
 /* ---------- first opening: the Home Screen first, because an app there keeps its own data, then three numbers */
 const BODY = [['weight','Weight','kg','In the morning, before breakfast',40,140],['height','Height','cm','',140,210],['bf','Body fat','%','Your best guess is fine',4,40]];
@@ -949,40 +957,40 @@ const HELLO = {
 };
 
 /* ---------- the frame */
-const TABS = [['today','Today'],['train','Train'],['eat','Eat'],['profile','Profile']];
-const PARTS = {profile:['size','report','plan']}, part = () => UI.tab==='profile'?UI.me:'';
+const TABS = [['today','Today'],['train','Train'],['eat','Eat'],['care','Skin care and grooming'],['profile','Profile']];
+const PARTS = {profile:['size','report','plan'],care:['today','routines','products','progress','settings']}, part = () => UI.tab==='profile'?UI.me:UI.tab==='care'?UI.care:'';
 function render(top){
   const v=$('#view'), ok=hasBody(S), T=$('#tabs'); T.hidden=$('#bar').hidden=!ok;
   if(!ok){ const k=hello()+store.hint; if(top||v.dataset.hello!==k){ v.dataset.hello=k; delete v.dataset.tab; v.innerHTML=`<div class="page enter">${HELLO[hello()]()}</div>`; v.scrollTop=0; onScroll(); } return; }
-  delete v.dataset.hello; const h=VIEWS[UI.tab]();
+  if(!C.start&&store.state!=='wait') careInit(); delete v.dataset.hello; const h=VIEWS[UI.tab]();
   if(top||v.dataset.tab!==UI.tab){ v.dataset.tab=UI.tab; v.innerHTML=`<div class="page enter">${h}</div>`; v.scrollTop=0; }
   else { const p=$('.page',v), [d,e]=v.dataset.at.split('|'), L=PARTS[UI.tab], mon=x=>addDays(x,-dow(x)), list=L?L.indexOf(part())-L.indexOf(e):0, dir=UI.tab==='train'?0:list||(UI.date>d?1:UI.date<d?-1:0);
     put(p,h,dir); if(dir) sideways(p,Math.sign(dir),list?'.none':'.head,.week',mon(d)!==mon(UI.date)&&$('.week',p)); }
   v.dataset.at=UI.date+'|'+part();
   put(T,`<div class="dock">${TABS.map(([k,n])=>`<button data-a="tab|${k}" aria-label="${n}" ${k===UI.tab?'aria-current="page"':''}>${k==='today'?ico(k).replace('></text>',`>${new Date().getDate()}</text>`):ico(k)}</button>`).join('')}</div>`);
-  $('#bar span').textContent=$('h1',v).textContent; onScroll(); drawCharts(v);
-  try{ sessionStorage.setItem('forma-ui',JSON.stringify({tab:UI.tab,me:UI.me})); }catch(e){}
+  $('#bar span').textContent=$('h1',v).textContent; onScroll(); drawCharts(v); loadPics(v);
+  try{ sessionStorage.setItem('forma-ui',JSON.stringify({tab:UI.tab,me:UI.me,care:UI.care})); }catch(e){}
 }
 const softRender = () => { if(!PL()) render(); };
 const onScroll = () => { const v=$('#view'); v.classList.toggle('scrolled',v.scrollTop>44); };
 $('#view').addEventListener('scroll',onScroll,{passive:true});
 let rw=innerWidth; addEventListener('resize',()=>{ if(innerWidth!==rw){ rw=innerWidth; drawCharts(); } });
-const wakeUp = () => { if(UI.seen!==today()){ UI.seen=UI.date=today(); UI.now={}; loadS(); if(!PL()) render(true); } else if(UI.tab==='today'&&!UI.sheet&&!PL()&&hasBody(S)) render(); };
+const wakeUp = () => { if(UI.seen!==today()){ UI.seen=UI.date=today(); UI.now={}; loadS(); if(!PL()) render(true); } else if((UI.tab==='today'||UI.tab==='care'&&UI.care==='today')&&!UI.sheet&&!PL()&&hasBody(S)) render(); careTickClock(); };
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) return; if(PL()) awake(); wakeUp(); });
 setInterval(()=>{ if(!document.hidden) wakeUp(); },30000); // the page keeps up with the clock
 
 function boot(st){
   store.load(); let u={}; try{ u=JSON.parse(sessionStorage.getItem('forma-ui'))||{}; }catch(e){}
-  if(st&&st.tab) u={tab:st.tab,me:st.me,date:st.date||UI.date}; if(!VIEWS[u.tab]) delete u.tab; if(!PARTS.profile.includes(u.me)) delete u.me; Object.assign(UI,u);
+  if(st&&st.tab) u={tab:st.tab,me:st.me,care:st.care,date:st.date||UI.date}; if(!VIEWS[u.tab]) delete u.tab; if(!PARTS.profile.includes(u.me)) delete u.me; if(!PARTS.care.includes(u.care)) delete u.care; Object.assign(UI,u);
   render(true); if(st&&st.pl){ const d=st.pl.d; if(st.pl.demo||day(d).ses){ UI.pl={...st.pl,k:''}; UI.pf=st.pf||{}; drawPlayer(true); awake(); clearInterval(tickT); tickT=setInterval(tickRest,250); } }
   else if(st&&st.sheet&&SHEETS[st.sheet.name]){ UI.sheet=st.sheet; UI.form=st.form||{}; drawSheet('up'); }
-  store.connect().catch(()=>{});
+  store.connect().catch(()=>{}); Pics.load().then(()=>{ if(Pics.list.length) refreshPics(); }); const from=new URLSearchParams(location.search).get('care'); if(from){ history.replaceState(null,'','./'); openNote({id:from,d:today()}); } setTimeout(careTickClock,1200);
 }
 const hot = window.claude&&claude.hot;
-if(hot&&hot.snapshot) hot.snapshot(()=>({tab:UI.tab,me:UI.me,date:UI.date,sheet:UI.sheet&&{name:UI.sheet.name,args:UI.sheet.args},form:UI.form,pl:UI.pl,pf:UI.pf}));
+if(hot&&hot.snapshot) hot.snapshot(()=>({tab:UI.tab,me:UI.me,care:UI.care,date:UI.date,sheet:UI.sheet&&{name:UI.sheet.name,args:UI.sheet.args},form:UI.form,pl:UI.pl,pf:UI.pf}));
 if(hot&&hot.ready) hot.ready(boot); else boot(hot&&hot.data);
 
 // offline support when Forma runs on its own web address
 if(!window.claude&&'serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
-  navigator.serviceWorker.register('sw.js').catch(()=>{}); try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
+  navigator.serviceWorker.register('sw.js').catch(()=>{}); navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.care) openNote(e.data.care); }); try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
 }
